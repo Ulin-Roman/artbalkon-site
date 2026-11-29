@@ -3,7 +3,7 @@ import {definitions as panels} from './landing-pages-panels.mjs';
 import {definitions as wood} from './landing-pages-wood.mjs';
 
 // Toggle the same starting price on landing heroes, structured offers and advertising feed copy.
-export const showHeroPrices = false;
+export const showHeroPrices = true;
 
 const order=[
  'osteklenie-balkona-s-vynosom','otdelka-balkona-pvh-panelyami',
