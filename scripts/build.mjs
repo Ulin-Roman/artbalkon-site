@@ -20,7 +20,7 @@ const appCode=appBundle.outputFiles[0].text;
 const fingerprint=text=>createHash('sha256').update(text).digest('hex').slice(0,12);
 // Use the prepared full-size WebP in comparisons as well as thumbnails.
 const comparisonAsset=src=>responsiveImages[src.startsWith('/')?src:'/'+src]?.src.slice(1)||src;
-const preciselySizedDesktopHeroPaths=new Set(['/','/uteplenie-balkonov/','/otdelka-balkonov/']);
+const preciselySizedDesktopHeroPaths=new Set(['/','/uteplenie-balkonov/','/otdelka-balkonov/','/holodnoe-osteklenie/']);
 const optimizeHtml=(html,pagePath)=>html.replace(/https:\/\/[^"\s<>]+\/assets\/[^"\s<>]+/g,url=>{
  const asset='/assets/'+url.split('/assets/')[1],entry=responsiveImages[asset];
  return entry?url.replace(asset,entry.src):url;
