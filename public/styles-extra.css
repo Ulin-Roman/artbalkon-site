@@ -4964,3 +4964,11 @@ main .landing-hero .landing-copy-main>p.hero-description.explanatory-subtitle{fo
  .landing-hero.insulation-hero .hero-rating-count{color:var(--ink)}
  .landing-hero.insulation-hero .hero-rating-badge+.hero-rating-badge{border-color:var(--line)}
 }
+
+@media (max-width: 360px) {
+  .cookie-notice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
