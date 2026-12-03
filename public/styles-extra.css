@@ -3025,6 +3025,11 @@ body{min-width:0;max-width:100%}
   color:rgba(255,255,255,.86);
  }
  .glazing-benefits-copy .button{width:100%;margin:0}
+ /* This photo supplies the background for the white overlay text. */
+ .glazing-benefits-showcase--cold .glazing-benefits-photo.reveal{
+  opacity:1;
+  transform:none;
+ }
  .glazing-benefits-photo{
   position:relative;
   grid-area:glazing-benefits-visual;
