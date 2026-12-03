@@ -199,16 +199,16 @@ const advantagesMedia=service=>service?.slug==='osteklenie-balkonov'
 const advantagesSection=service=>`<section class="soft-section home-advantages" id="about" aria-labelledby="advantages-title"><div class="section container"><div class="home-advantages-heading"><h2 id="advantages-title">О нас</h2></div><div class="home-advantages-layout"><div class="home-advantages-list"><article class="is-accent"><div><h3>Квалифицированные мастера</h3><p>Работы выполняют профильные монтажники и отделочники с опытом в балконах и лоджиях.</p></div></article><article><div><h3>Работа по договору</h3><p>Заранее фиксируем состав работ, материалы, стоимость и согласованные сроки.</p></div></article><article><div><h3>Строгий контроль качества</h3><p>Проверяем монтаж, примыкания и отделку. Зимой при комплексных работах используем тепловизор.</p></div></article><article><div><h3>Гарантия до 5 лет</h3><p>Срок и условия гарантии на профили, комплектующие и монтаж закрепляем в договоре.</p></div></article></div>${advantagesMedia(service)}</div>${companyTrust()}</div></section>`;
 export const aboutAndWasteSection=service=>`${advantagesSection(service)}${wasteRemovalSection()}`;
 const partnerBrands=[
- ['rehau.png','REHAU','Оконные системы'],
+ ['rehau-468.webp','REHAU','Оконные системы',468,165],
  ['melke.png','Melke','Оконные системы'],
  ['veka.png','VEKA','Оконные системы'],
- ['vek.png','ВЕК','Панели ПВХ'],
- ['cronafloor.png','Cronafloor','Напольные покрытия'],
- ['gealan.png','GEALAN','Оконные системы'],
+ ['vek-468.webp','ВЕК','Панели ПВХ',468,165],
+ ['cronafloor-468.webp','Cronafloor','Напольные покрытия',468,165],
+ ['gealan-468.webp','GEALAN','Оконные системы',468,165],
  ['roto.png','Roto','Оконная фурнитура'],
  ['siegenia.png','SIEGENIA','Оконная фурнитура']
 ];
-const partnerBrandsSection=()=>`<section class="section container partner-brands" aria-labelledby="partner-brands-title"><div class="section-heading partner-brands-heading"><div><h2 id="partner-brands-title">Брендовые окна<br>по <span>заводским ценам!</span></h2></div><p class="section-description explanatory-subtitle">Заказывая окна у нас, вы покупаете окна напрямую с завода.</p></div><div class="partner-brand-grid">${partnerBrands.map(([image,name,category])=>`<article class="partner-brand-card"><img src="/assets/brands/${image}" width="768" height="280" loading="lazy" decoding="async" alt="${name}"><span>${category}</span></article>`).join('')}</div></section>`;
+const partnerBrandsSection=()=>`<section class="section container partner-brands" aria-labelledby="partner-brands-title"><div class="section-heading partner-brands-heading"><div><h2 id="partner-brands-title">Брендовые окна<br>по <span>заводским ценам!</span></h2></div><p class="section-description explanatory-subtitle">Заказывая окна у нас, вы покупаете окна напрямую с завода.</p></div><div class="partner-brand-grid">${partnerBrands.map(([image,name,category,width=768,height=280])=>`<article class="partner-brand-card"><img src="/assets/brands/${image}" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${name}"><span>${category}</span></article>`).join('')}</div></section>`;
 const avitoReviews=[
  ['Е','Елена','16 мая','Всё отлично'],
  ['М','Максим','12 мая','Сделали остекление и отделку балкона в компании АртБалкон. Работой остались довольны: всё сделано быстро, качественно и аккуратно.'],
