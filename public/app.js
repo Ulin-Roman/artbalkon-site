@@ -171,13 +171,14 @@ import {promotionMonth} from './promotion-month.mjs';
  });
  addEventListener('resize',()=>{if(toggle?.getAttribute('aria-expanded')==='true'&&!toggle.getClientRects().length)closeMenu(false);},{passive:true});
  document.querySelectorAll('.nav-services').forEach(dropdown=>{
-  const desktop=dropdown.closest('.desktop-nav');
+  const group=dropdown.closest('.nav-service-group')||dropdown;
+  const desktop=group.closest('.desktop-nav');
   if(desktop){
-   dropdown.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')dropdown.open=true;});
-   dropdown.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!dropdown.contains(document.activeElement))dropdown.open=false;});
-   dropdown.addEventListener('focusout',()=>{requestAnimationFrame(()=>{if(!dropdown.contains(document.activeElement))dropdown.open=false;});});
+   group.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')dropdown.open=true;});
+   group.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!group.contains(document.activeElement))dropdown.open=false;});
+   group.addEventListener('focusout',()=>{requestAnimationFrame(()=>{if(!group.contains(document.activeElement))dropdown.open=false;});});
   }
-  dropdown.addEventListener('keydown',e=>{if(e.key==='Escape'&&dropdown.open){e.preventDefault();e.stopPropagation();dropdown.open=false;dropdown.querySelector('summary').focus();}});
+  group.addEventListener('keydown',e=>{if(e.key==='Escape'&&dropdown.open){e.preventDefault();e.stopPropagation();dropdown.open=false;dropdown.querySelector('summary').focus();}});
  });
  document.addEventListener('click',e=>{document.querySelectorAll('.nav-services[open]').forEach(dropdown=>{if(!dropdown.contains(e.target))dropdown.open=false;});});
  document.querySelectorAll('.service-page-faq').forEach((faq,index)=>{

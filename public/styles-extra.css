@@ -4082,7 +4082,9 @@ main > .social-subscribe,
 @media(prefers-reduced-motion:reduce){.phone-status-dot.is-active{animation:none}}
 
 /* Service navigation shared by all page headers. */
-.nav-services{position:relative;min-width:0}
+.nav-service-group{position:relative;min-width:0}
+.desktop-nav .nav-service-group{display:inline-flex;align-items:center}
+.desktop-nav .nav-services summary{justify-content:center;min-width:24px;min-height:34px}
 .nav-services summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;color:inherit}
 .nav-services summary::-webkit-details-marker{display:none}
 .nav-services summary:hover,.nav-services[open] summary{color:var(--red)}
@@ -4111,7 +4113,9 @@ main > .social-subscribe,
  .site-header .header-cta{min-width:132px;padding-inline:10px;font-size:12px}
 }
 @media(min-width:901px) and (max-width:1100px) and (pointer:fine){.header-cta{display:none}.header-contact{margin-left:0}.desktop-nav{gap:8px;font-size:12px}.header-inner{gap:8px}}
-.mobile-menu-links .nav-services summary{padding:11px 0;color:#111;font-size:16px;font-weight:600;border-bottom:1px solid var(--line);justify-content:space-between}
+.mobile-menu-links .nav-service-group{border-bottom:1px solid var(--line)}
+.mobile-menu-links .nav-service-group>a{position:absolute;inset:0 44px auto 0;display:flex;align-items:center;min-height:44px;padding:0 3px;border:0}
+.mobile-menu-links .nav-services summary{width:44px;min-height:44px;margin-inline-start:auto;justify-content:center}
 .mobile-menu-links .nav-services-panel{position:static;min-width:0;padding:4px 0 8px 14px;border:0;border-radius:0;box-shadow:none;background:transparent}
 .mobile-menu-links .nav-services-panel a{color:#111;font-size:14px;font-weight:400;padding:10px 24px 10px 0;white-space:normal}
 .desktop-nav .nav-page-start{border-left:1px solid #d5dcdb;padding-left:12px;margin-left:2px}
@@ -4201,7 +4205,6 @@ main > .social-subscribe,
 
 @media(max-width:430px){.before-after-section+.cost-calculator-section::before{width:calc(100% + 32px)}}
 
-.nav-services summary>a{padding:0;border:0;color:inherit;font:inherit}
 
 /* Additional landing services retain the existing four-column scope layout. */
 @media(min-width:900.01px){.desktop-nav .nav-services-panel{max-height:calc(100dvh - 110px);overflow-y:auto}}
