@@ -15,6 +15,8 @@ import {resolve,join} from 'node:path';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
+import {createHash} from 'node:crypto';
+import {jpegDimensions} from './jpeg-dimensions.mjs';
 import {company,serviceSeo,prices,serviceBeforeAfterProjects,services,beforeAfterProjects,beforeHardwareReplacements,finishBeforeLatchReplacements,combinedHeroProject} from '../src/content.mjs';
 import {header,esc,projectDisplayTitle,servicePage,servicePageWithSeo,shellWithQuiz,quiz,quizModal,homeHeroImage,home as renderHome} from '../src/components.mjs';
 // Weather/daylight variant checks: only generated BEFORE assets may be mapped.
@@ -632,8 +634,8 @@ assert.ok(!/визуализац/i.test(feed),'Published advertising description
 // Every commercial header destination has one product and one matching catalog entry.
 const feedRoot=company.origin.replace(/\/$/,'');
 const headerFeedUrls=new Set([...header('/').matchAll(/href="(\/[^"#?]*)"/g)].map(match=>feedRoot+match[1]));
-const feedFields=['url','picture','name','description'];
-const readFeedEntry=(id,body)=>({id,...Object.fromEntries(feedFields.map(field=>[field,body.match(new RegExp(`<${field}>([^<]+)</${field}>`))?.[1]]))});
+const feedFields=['url','name','description'];
+const readFeedEntry=(id,body)=>({id,...Object.fromEntries(feedFields.map(field=>[field,body.match(new RegExp(`<${field}>([^<]+)</${field}>`))?.[1]])),pictures:[...body.matchAll(/<picture>([^<]+)<\/picture>/g)].map(match=>match[1])});
 const feedOffers=[...feed.matchAll(/<offer id="([^"]+)"[^>]*>([\s\S]*?)<\/offer>/g)].map(([,id,body])=>{
  assert.ok(body.includes(`<categoryId>${id}</categoryId>`)&&body.includes(`<collectionId>${id}</collectionId>`),'Feed product must retain its category and collection: '+id);
  return readFeedEntry(id,body);
@@ -643,7 +645,22 @@ for(const [label,entries] of [['products',feedOffers],['catalogs',feedCollection
  assert.equal(entries.length,headerFeedUrls.size,'Feed '+label+' must cover all header services and home');
  assert.equal(new Set(entries.map(entry=>entry.id)).size,entries.length,'Feed '+label+' IDs must be unique');
  assert.deepEqual(new Set(entries.map(entry=>entry.url)),headerFeedUrls,'Feed '+label+' destinations must match the header');
- for(const entry of entries)for(const field of feedFields)assert.ok(entry[field],'Missing feed '+field+': '+entry.id);
+ for(const entry of entries){
+  for(const field of feedFields)assert.ok(entry[field],'Missing feed '+field+': '+entry.id);
+  assert.equal(entry.pictures.length,5,`Feed ${label} entry must have five pictures: ${entry.id}`);
+  assert.equal(new Set(entry.pictures).size,5,`Feed ${label} entry pictures must be distinct: ${entry.id}`);
+  const hashes=new Set();
+  for(const [index,picture] of entry.pictures.entries()){
+   const asset=`assets/optimized/direct-feed-square-v1/${entry.id}-${index+1}.jpg`;
+   const bytes=await readFile(join(root,asset));
+   assert.deepEqual(jpegDimensions(bytes),{width:1200,height:1200},`Feed image must be square: ${asset}`);
+   assert.ok(bytes.length<=10*1024*1024,`Feed image exceeds 10 MB: ${asset}`);
+   const hash=createHash('sha256').update(bytes).digest('hex').slice(0,12);
+   assert.equal(picture,`${feedRoot}/${asset}?v=${hash}`,`Feed image URL and version must match the ordered asset: ${asset}`);
+   hashes.add(hash);
+  }
+  assert.equal(hashes.size,5,`Feed ${label} entry pictures must have distinct content: ${entry.id}`);
+ }
 }
 assert.deepEqual(feedCollections,feedOffers,'Product and catalog records must have matching IDs, content and images');
 assert.doesNotMatch(feed,/<(?:price|oldprice|currencyId|sales_notes)\b/,'Feed must omit separate pricing fields');
@@ -720,10 +737,6 @@ for(const [id,path] of Object.entries({101:'/osteklenie-balkonov/',102:'/uteplen
 for(const script of ['public/app.js',join(root,'app.js')]){
  const appText=await readFile(script,'utf8');
  assert.ok(!/визуализац/i.test(appText),script+' must keep dynamic customer-facing captions neutral');
-}
-for(const [,picture] of feed.matchAll(/<picture>([^<]+)<\/picture>/g)){
- const imagePath=new URL(picture.replaceAll('&amp;','&')).pathname;
- await stat(join(root,base==='/'?imagePath:imagePath.slice(base.length-1)));
 }
 const sitemap=staticOnly?'':await readFile(join(root,'sitemap.xml'),'utf8');
 if(staticOnly)await assert.rejects(stat(join(root,'sitemap.xml')),/ENOENT/,'Preview must not advertise noindex pages in a sitemap');
