@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {company,services,prices} from '../src/content.mjs';
 import {showHeroPrices} from '../src/landing-pages.mjs';
 import {directFeedDescriptions} from '../src/direct-feed-copy.mjs';
-import {jpegDimensions} from './jpeg-dimensions.mjs';
+import {pngDimensions} from './png-dimensions.mjs';
 
 
 const xml=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
@@ -22,9 +22,9 @@ export async function renderDirectFeed({origin=company.origin,now=new Date()}={}
   const service=services.find(s=>s.slug===slug);
   if(!service)throw Error(`Missing feed service: ${slug}`);
   const photos=await Promise.all(Array.from({length:5},async(_,index)=>{
-   const asset=`optimized/direct-feed-square-v1/${id}-${index+1}.jpg`,bytes=await readFile(`public/assets/${asset}`);
+   const asset=`optimized/direct-feed-square-v2/${id}-${index+1}.png`,bytes=await readFile(`public/assets/${asset}`);
    if(bytes.length>10*1024*1024)throw Error(`Feed picture too large: ${asset}`);
-   const {width,height}=jpegDimensions(bytes);
+   const {width,height}=pngDimensions(bytes);
    if(width!==1200||height!==1200)throw Error(`Feed picture must be 1200×1200, got ${width}×${height}: ${asset}`);
    const hash=createHash('sha256').update(bytes).digest('hex').slice(0,12);
    return {picture:`${root}/assets/${asset}?v=${hash}`,hash};
