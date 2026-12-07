@@ -10,7 +10,6 @@ export const directFeedDescriptions=Object.freeze({
  'otdelka-balkonov':'Отделка балконов и лоджий: стены, пол и потолок.',
  'osteklenie-i-otdelka-balkonov':'Остекление и отделка балконов и лоджий. Замер и смета.',
  'balkon-pod-klyuch':'Балконы и лоджии под ключ: остекление, утепление и отделка.',
- 'osteklenie-kottedzhej':'Остекление коттеджей и домов, веранд и террас.',
  'osteklenie-balkona-s-vynosom':'Остекление балконов с выносом по подоконнику.',
  'razdvizhnoe-osteklenie':'Раздвижное алюминиевое остекление балконов и лоджий.',
  'osteklenie-balkona-v-hrushchevke':'Остекление балконов в хрущёвках. Подбор окон и монтаж.',

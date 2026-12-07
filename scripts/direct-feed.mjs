@@ -10,7 +10,7 @@ const xml=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 // Stable IDs; extras are available only within a larger order, not independently.
 const ids={
  'osteklenie-balkonov':101,'holodnoe-osteklenie':107,'teploe-osteklenie':108,'panoramnoe-osteklenie':109,'frantsuzskoe-osteklenie':110,
- 'uteplenie-balkonov':102,'otdelka-balkonov':103,'osteklenie-i-otdelka-balkonov':111,'balkon-pod-klyuch':104,'osteklenie-kottedzhej':106,
+ 'uteplenie-balkonov':102,'otdelka-balkonov':103,'osteklenie-i-otdelka-balkonov':111,'balkon-pod-klyuch':104,
  'osteklenie-balkona-s-vynosom':112,'razdvizhnoe-osteklenie':113,'osteklenie-balkona-v-hrushchevke':114,
  'otdelka-balkona-pvh-panelyami':115,'otdelka-balkona-laminatom':116,'otdelka-balkona-vagonkoj':117,
  'otdelka-balkona-kvarcvinilom':118,'otdelka-balkona-derevom':119,'otdelka-balkona-mdf-panelyami':120,
