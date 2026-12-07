@@ -477,7 +477,7 @@ import {promotionMonth} from './promotion-month.mjs';
    renderCalculatorScene(state);
    const attributes=['walls','ceiling','floor','exterior','glazing','lighting'].filter(key=>state[key+'-enabled']).map(key=>[names[key],materialName(key)]);
    const selected=attributes.map(([name,value])=>name+': '+value);
-   calculationView={size:`${state.length} × ${state.width} см`,total:(items.length?'от ':'')+currency(total),attributes:[...attributes,['Утепление',state.insulation==='yes'?'да':'нет']],items};
+   calculationView={size:`${state.length} × ${state.width} см`,total:(items.length?'от ':'')+currency(total),attributes:[...attributes,['Утепление',state.insulation==='yes'?materialName('insulation'):'Не выбрано']],items};
    calculation=['Балкон / лоджия',`Размеры: ${state.length} × ${state.width} см`, 'Для предварительного расчёта приняты: высота 260 см, переднее остекление высотой 160 см',...selected,'Утепление: '+(state.insulation==='yes'?'да':'нет'),'Предварительно '+(items.length?'от ':'')+currency(total),...items.map(([label,amount])=>label+': от '+currency(amount)), 'Площадь стен без вычета квартирных проёмов; итог уточняется после замера.'].join('\n');
   }
   controls.addEventListener('input',updateEstimate);controls.addEventListener('change',updateEstimate);controls.addEventListener('submit',e=>e.preventDefault());
