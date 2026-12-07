@@ -495,7 +495,6 @@ ${service?.slug==='balkon-pod-klyuch'?glazingChoiceSection():''}
 ${turnkeyIncludedExtrasSection(service)}
 ${aboutAndWasteSection()}
 ${finishingStylesSection()}
-${finishingCalculator().replace('CALCULATOR_CONTACT_FIELDS',contactFields('finishing-calc-consent'))}
 ${socialSubscribeSection()}`;
 };
 const glazingBenefitsShowcases={
@@ -514,7 +513,8 @@ export function servicePageWithSeo(s,{home=false}={}){
  const calculationQuiz=quiz(s);
  const scopedQuiz=quiz(s,{consultation:true,withGift:s.slug==='holodnoe-osteklenie'});
  const finishingMaterials=(/^otdelka-(?:balkonov|lodzhii)$/.test(s.slug)||s.slug==='osteklenie-i-otdelka-balkonov')?sourceServiceDetailsSection(s):'';
- const finishingOptions=s.slug==='otdelka-balkonov'?`${finishingStylesSection()}${finishingCalculator().replace('CALCULATOR_CONTACT_FIELDS',contactFields('finishing-calc-consent'))}`:'';
+ const finishingOptions=s.slug==='otdelka-balkonov'?finishingStylesSection():'';
+ const calculator=finishingCalculator().replace('CALCULATOR_CONTACT_FIELDS',contactFields('finishing-calc-consent'));
  const openingSections=isTurnkey
   ?completeProjectSections(s,{home})
   :`${beforeAfterSection(serviceProjects,{serviceTitle:s.title,photoCards:s.slug==='osteklenie-balkonov'})}${scopedQuiz}${finishingMaterials}${insulationMaterialsSection(s)}${thermalAfterMaterials?thermalSection:''}${partnerBrandsSection()}${promotionSection(s)}${reviewsSection()}${thermalAfterMaterials?'':thermalSection}${aboutAndWasteSection(s)}${finishingOptions}`;
@@ -522,6 +522,6 @@ export function servicePageWithSeo(s,{home=false}={}){
  const quizSlot='<!-- scoped-quiz-slot -->';
  const rawPage=servicePage(s,{home}).replace(calculationQuiz,quizSlot);
 
- const page=rawPage.replace(offer,offer+openingSections);
+ const page=rawPage.replace(offer,calculator+offer+openingSections);
  return page.replace(quizSlot,`${serviceFaqSection(s)}${glazingBenefitsShowcase(s)}${certificates()}`);
 }

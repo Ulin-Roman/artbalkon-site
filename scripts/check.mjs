@@ -96,6 +96,12 @@ assertGlazingChoice(homeHtml,'Home source');
 const publishedConsultationServices=services.filter(service=>!['balkon-pod-klyuch',...bundledServiceSlugs].includes(service.slug));
 assert.equal(publishedConsultationServices.length,19,'Every published service route needs consultation coverage');
 const consultationPages=services.map(service=>[service.slug,servicePageWithSeo(service),service]);
+// The calculator is the second content block on every landing page, with one modal.
+for(const [label,html] of [['home',homeHtml],...consultationPages]){
+ assert.equal((html.match(/\bid="finishing-calculator"/g)||[]).length,1,label+': exactly one finishing calculator');
+ assert.equal((html.match(/\bid="finishing-calc-modal"/g)||[]).length,1,label+': exactly one calculator modal');
+ assert.match(html,/^<section\b[^>]*\blanding-hero\b[^>]*>[\s\S]*?<\/section>\s*<section\b[^>]*\bid="finishing-calculator"/,label+': calculator must directly follow the hero');
+}
 const quizSection=html=>html.match(/<section\b(?=[^>]*\bid="quiz")[^>]*>[\s\S]*?<\/section>/)?.[0];
 for(const [label,html,service] of consultationPages){
  assert.doesNotMatch(html,/\bdata-inline-estimate\b|\bproject-estimate-section\b/,label+': the new calculation block is exclusive to the home page');
