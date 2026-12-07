@@ -355,7 +355,10 @@ feed_shop = ET.fromstring(published_feed).find('shop')
 feed_offers = feed_shop.findall('offers/offer')
 feed_collections = feed_shop.findall('collections/collection')
 feed_destinations = {entry.findtext('url') for entry in feed_offers}
-assert feed_destinations == set(content_urls), 'Advertising feed must cover the published commercial landing pages'
+cottage_url = 'https://artbalkon.site/osteklenie-kottedzhej/'
+assert cottage_url in content_urls, 'Cottage glazing page must remain published'
+assert feed_destinations == set(content_urls) - {cottage_url}, 'Advertising feed must cover the advertised commercial landing pages'
+assert all(entry.get('id') != '106' for entry in feed_offers + feed_collections + feed_shop.findall('categories/category')), 'Cottage glazing must not be advertised'
 assert len(feed_offers) == len(feed_collections) == len(feed_destinations), 'Advertising feed must have one product and catalog per destination'
 offer_pictures = {entry.get('id'): [node.text for node in entry.findall('picture')] for entry in feed_offers}
 collection_pictures = {entry.get('id'): [node.text for node in entry.findall('picture')] for entry in feed_collections}

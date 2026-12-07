@@ -631,9 +631,13 @@ for(const [page,html] of pageHtml)for(const match of html.matchAll(/<img\b[^>]*\
 const feed=await readFile(join(root,'yandex-direct.xml'),'utf8');
 assert.doesNotMatch(feed,/ремонт/iu,'Published advertising copy must not advertise repairs');
 assert.ok(!/визуализац/i.test(feed),'Published advertising descriptions must use neutral customer-facing copy');
-// Every commercial header destination has one product and one matching catalog entry.
+// Every advertised commercial header destination has one product and one matching catalog entry.
 const feedRoot=company.origin.replace(/\/$/,'');
 const headerFeedUrls=new Set([...header('/').matchAll(/href="(\/[^"#?]*)"/g)].map(match=>feedRoot+match[1]));
+// Cottage glazing remains available on the website, but is excluded from advertising feeds.
+assert.ok(headerFeedUrls.delete(feedRoot+'/osteklenie-kottedzhej/'),'Cottage glazing must remain a site service but not be advertised');
+assert.doesNotMatch(feed,/<(?:offer|collection|category) id="106"(?=[\s>])|<(?:categoryId|collectionId)>106<\/(?:categoryId|collectionId)>/,'Cottage glazing must be excluded from products, collections and categories');
+assert.ok(!feed.includes('/osteklenie-kottedzhej/'),'Cottage glazing must not have a feed destination');
 const feedFields=['url','name','description'];
 const readFeedEntry=(id,body)=>({id,...Object.fromEntries(feedFields.map(field=>[field,body.match(new RegExp(`<${field}>([^<]+)</${field}>`))?.[1]])),pictures:[...body.matchAll(/<picture>([^<]+)<\/picture>/g)].map(match=>match[1])});
 const feedOffers=[...feed.matchAll(/<offer id="([^"]+)"[^>]*>([\s\S]*?)<\/offer>/g)].map(([,id,body])=>{
@@ -642,9 +646,9 @@ const feedOffers=[...feed.matchAll(/<offer id="([^"]+)"[^>]*>([\s\S]*?)<\/offer>
 });
 const feedCollections=[...feed.matchAll(/<collection id="([^"]+)">([\s\S]*?)<\/collection>/g)].map(([,id,body])=>readFeedEntry(id,body));
 for(const [label,entries] of [['products',feedOffers],['catalogs',feedCollections]]){
- assert.equal(entries.length,headerFeedUrls.size,'Feed '+label+' must cover all header services and home');
+ assert.equal(entries.length,headerFeedUrls.size,'Feed '+label+' must cover all advertised header services and home');
  assert.equal(new Set(entries.map(entry=>entry.id)).size,entries.length,'Feed '+label+' IDs must be unique');
- assert.deepEqual(new Set(entries.map(entry=>entry.url)),headerFeedUrls,'Feed '+label+' destinations must match the header');
+ assert.deepEqual(new Set(entries.map(entry=>entry.url)),headerFeedUrls,'Feed '+label+' destinations must match the advertised header services');
  for(const entry of entries){
   for(const field of feedFields)assert.ok(entry[field],'Missing feed '+field+': '+entry.id);
   assert.equal(entry.pictures.length,5,`Feed ${label} entry must have five pictures: ${entry.id}`);
@@ -671,7 +675,7 @@ const feedDescriptionIntents={
  110:[/французск/i,/остеклен/i,/балкон|лоджи/i],102:[/утеплен/i,/балкон|лоджи/i],
  103:[/отделк/i,/балкон|лоджи/i],111:[/остеклен/i,/отделк/i,/балкон|лоджи/i],
  104:[/балкон|лоджи/i,/под ключ/i,/остеклен/i,/утеплен/i,/отделк/i],
- 106:[/остеклен/i,/коттедж/i,/дом/i],112:[/остеклен/i,/балкон/i,/вынос/i],
+ 112:[/остеклен/i,/балкон/i,/вынос/i],
  113:[/раздвижн/i,/остеклен/i,/балкон|лоджи/i],114:[/остеклен/i,/балкон/i,/хрущёв/i],
  115:[/отделк/i,/балкон|лоджи/i,/ПВХ-панел/i],116:[/отделк/i,/стен/i,/балкон|лоджи/i,/ламинат/i],
  117:[/отделк/i,/балкон|лоджи/i,/вагонк/i],118:[/пол[ауы]?(?=\s|[.,:;]|$)/i,/балкон|лоджи/i,/кварцвинил/i],
@@ -731,7 +735,7 @@ for(const entry of feedOffers){
  const advertisedRate=` Цена от ${amount.toLocaleString('ru-RU')} ₽${perSquareMetre?'/м²':''}.`;
  assert.ok(entry.description.endsWith(advertisedRate),'Advertising description must match the visible starting rate and unit: '+slug);
 }
-for(const [id,path] of Object.entries({101:'/osteklenie-balkonov/',102:'/uteplenie-balkonov/',103:'/otdelka-balkonov/',104:'/',106:'/osteklenie-kottedzhej/',107:'/holodnoe-osteklenie/',108:'/teploe-osteklenie/',109:'/panoramnoe-osteklenie/',110:'/frantsuzskoe-osteklenie/',111:'/osteklenie-i-otdelka-balkonov/'})){
+for(const [id,path] of Object.entries({101:'/osteklenie-balkonov/',102:'/uteplenie-balkonov/',103:'/otdelka-balkonov/',104:'/',107:'/holodnoe-osteklenie/',108:'/teploe-osteklenie/',109:'/panoramnoe-osteklenie/',110:'/frantsuzskoe-osteklenie/',111:'/osteklenie-i-otdelka-balkonov/'})){
  assert.equal(feedOffers.find(entry=>entry.id===id)?.url,feedRoot+path,'Existing advertising ID must retain its destination: '+id);
 }
 for(const script of ['public/app.js',join(root,'app.js')]){
