@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {CALCULATOR_RATES,calculateFinishingEstimate} from '../public/calculator-estimate.mjs';
 import {GLAZING_PRICES} from '../public/glazing-prices.mjs';
 import {prices,finishingWallRates} from '../src/content.mjs';
+import {finishingCalculator} from '../src/finishing-calculator.mjs';
 
 const reference=JSON.parse(await readFile(new URL('./fixtures/calculator-estimate-reference.json',import.meta.url),'utf8'));
 const ownDefault={walls:'laminate',ceiling:'pvc',floor:'laminate',glazing:'warm',insulation:'yes'};
@@ -27,6 +28,24 @@ test('calculator glazing shares the site prices while other work rates stay inde
  assert.deepEqual(finishingWallRates,{pvc:2500,laminate:3800,lining:4000,parquet:4000,wood:4500,lipa:6600});
  assert.ok(Object.isFrozen(CALCULATOR_RATES));
  for(const rates of Object.values(CALCULATOR_RATES))assert.ok(Object.isFrozen(rates));
+});
+
+test('all calculator choices display the authoritative rate and corresponding unit',()=>{
+ const html=finishingCalculator();
+ const units={'м²':'/м²','пог. м':'/пог. м','участок 1,5 м':' за 1,5 м','комплект':'/комплект'};
+ let count=0;
+ for(const [key,options] of Object.entries(CALCULATOR_RATES)){
+  for(const [value,rate] of Object.entries(options)){
+   const item=calculateFinishingEstimate(enabledState(200,70,{[key]:value})).items[0];
+   assert.equal(item.rate,rate);
+   const choice=[...html.matchAll(/<label class="finish-calc-option">([\s\S]*?)<\/label>/g)].find(match=>match[1].includes(`name="${key}" value="${value}"`));
+   assert.ok(choice,`${key}/${value}: choice is present`);
+   assert.ok(choice[1].includes(`<small>от ${rate.toLocaleString('ru-RU')} ₽${units[item.unit]}</small>`),`${key}/${value}: rate and unit match calculation`);
+   if(key==='insulation')assert.ok(choice[1].includes('<span>Комплексное утепление</span>'));
+   count++;
+  }
+ }
+ assert.equal(count,19);
 });
 
 for(const fixture of reference.fixtures){

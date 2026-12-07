@@ -7,14 +7,15 @@ const choices = {
  floor: [['linoleum','Линолеум'],['laminate','Ламинат'],['vinyl','Кварцвинил'],['tile','Плитка']],
  exterior: [['siding','Сайдинг'],['metal','Профлист']],
  glazing: [['cold','Холодное'],['warm','Тёплое']],
- insulation: [['yes','Да']],
+ insulation: [['yes','Комплексное утепление']],
  lighting: [['spots','Точечное'],['pendant','Подвесное']]
 };
-function group(key, title, selected, enabled, rates) {
+const rateUnit=(key,value)=>key==='exterior'?'/пог. м':key==='lighting'?(value==='spots'?' за 1,5 м':'/комплект'):'/м²';
+function group(key, title, selected, enabled) {
  const compactTitle = {walls:'Стены',ceiling:'Потолок'}[key];
  const heading = compactTitle ? `<span class="finish-calc-heading-long">${title}</span><span class="finish-calc-heading-short">${compactTitle}</span>` : title;
  const toggle = `<label class="finish-calc-switch"><input type="checkbox" name="${key}-enabled" ${enabled?'checked':''} aria-label="Включить: ${title.toLowerCase()}"><span aria-hidden="true"></span></label>`;
- return `<fieldset class="finish-calc-group" data-calc-group="${key}"><legend>${title}</legend><div class="finish-calc-group-head" aria-hidden="true">${heading}</div>${toggle}<div class="finish-calc-options">${choices[key].map(([value,label])=>`<label class="finish-calc-option"><input type="radio" name="${key}" value="${value}" ${value===selected?'checked':''} ${!enabled?'disabled':''}><span class="finish-calc-swatch" data-swatch="${value}" aria-hidden="true"></span><span>${label}</span>${rates?.[value]?`<small>от ${format(rates[value])} ₽/м²</small>`:''}</label>`).join('')}</div></fieldset>`;
+ return `<fieldset class="finish-calc-group" data-calc-group="${key}"><legend>${title}</legend><div class="finish-calc-group-head" aria-hidden="true">${heading}</div>${toggle}<div class="finish-calc-options">${choices[key].map(([value,label])=>`<label class="finish-calc-option"><input type="radio" name="${key}" value="${value}" ${value===selected?'checked':''} ${!enabled?'disabled':''}><span class="finish-calc-swatch" data-swatch="${value}" aria-hidden="true"></span><span>${label}</span><small>от ${format(rates[key][value])} ₽${rateUnit(key,value)}</small></label>`).join('')}</div></fieldset>`;
 }
 function scene() {
  // The sheet stays outside the glazed frame; its rear face is drawn first.
@@ -68,12 +69,12 @@ export function finishingCalculator() {
  <div class="finish-calc-topline"><p class="finish-calc-gift">Сделайте расчёт и получите подарок <span aria-hidden="true">🎁</span></p><div class="finish-calc-dimensions">${[['length','Длина, см',200,100,1200],['width','Ширина, см',70,50,400]].map(([name,label,value,min,max])=>`<label>${label}<input name="${name}" type="number" inputmode="decimal" value="${value}" min="${min}" max="${max}" step="1" required></label>`).join('')}</div></div>
  <p class="finish-calc-validation" data-calc-error role="status"></p>
  <div class="finish-calc-groups">
- ${group('walls','Отделка стен','laminate',true,rates.walls)}
+ ${group('walls','Отделка стен','laminate',true)}
  ${group('ceiling','Отделка потолка','pvc',true)}
  ${group('floor','Отделка пола','laminate',true)}
  ${group('exterior','Наружная отделка','siding',false)}
  ${group('lighting','Освещение','spots',false)}
- ${group('glazing','Остекление','warm',true,rates.glazing)}
+ ${group('glazing','Остекление','warm',true)}
  ${group('insulation','Утепление','yes',true)}
  <div class="finish-calc-result"><div class="finish-calc-price"><span class="finish-calc-result-label" data-calc-from>от</span><output data-calc-total>—</output></div><button class="button" type="button" data-calc-request>Получить расчёт ${buttonArrow()}</button></div>
  </div></form>
