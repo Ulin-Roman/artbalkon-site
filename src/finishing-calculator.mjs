@@ -7,7 +7,7 @@ const choices = {
  floor: [['linoleum','Линолеум'],['laminate','Ламинат'],['vinyl','Кварцвинил'],['tile','Плитка']],
  exterior: [['siding','Сайдинг'],['metal','Профлист']],
  glazing: [['cold','Холодное'],['warm','Тёплое']],
- insulation: [['yes','Комплексное утепление']],
+ insulation: [['yes','Пеноплексом + Пенофолом']],
  lighting: [['spots','Точечное'],['pendant','Подвесное']]
 };
 const rateUnit=(key,value)=>key==='exterior'?'/пог. м':key==='lighting'?(value==='spots'?' за 1,5 м':'/комплект'):'/м²';

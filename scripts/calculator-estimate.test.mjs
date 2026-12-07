@@ -41,7 +41,7 @@ test('all calculator choices display the authoritative rate and corresponding un
    const choice=[...html.matchAll(/<label class="finish-calc-option">([\s\S]*?)<\/label>/g)].find(match=>match[1].includes(`name="${key}" value="${value}"`));
    assert.ok(choice,`${key}/${value}: choice is present`);
    assert.ok(choice[1].includes(`<small>от ${rate.toLocaleString('ru-RU')} ₽${units[item.unit]}</small>`),`${key}/${value}: rate and unit match calculation`);
-   if(key==='insulation')assert.ok(choice[1].includes('<span>Комплексное утепление</span>'));
+   if(key==='insulation')assert.ok(choice[1].includes('<span>Пеноплексом + Пенофолом</span>'));
    count++;
   }
  }
