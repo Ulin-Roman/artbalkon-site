@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
-import {jpegDimensions} from './jpeg-dimensions.mjs';
+import {pngDimensions} from './png-dimensions.mjs';
 import {company,serviceSeo,prices,serviceBeforeAfterProjects,services,beforeAfterProjects,beforeHardwareReplacements,finishBeforeLatchReplacements,combinedHeroProject} from '../src/content.mjs';
 import {header,esc,projectDisplayTitle,servicePage,servicePageWithSeo,shellWithQuiz,quiz,quizModal,homeHeroImage,home as renderHome} from '../src/components.mjs';
 // Weather/daylight variant checks: only generated BEFORE assets may be mapped.
@@ -651,9 +651,9 @@ for(const [label,entries] of [['products',feedOffers],['catalogs',feedCollection
   assert.equal(new Set(entry.pictures).size,5,`Feed ${label} entry pictures must be distinct: ${entry.id}`);
   const hashes=new Set();
   for(const [index,picture] of entry.pictures.entries()){
-   const asset=`assets/optimized/direct-feed-square-v1/${entry.id}-${index+1}.jpg`;
+   const asset=`assets/optimized/direct-feed-square-v2/${entry.id}-${index+1}.png`;
    const bytes=await readFile(join(root,asset));
-   assert.deepEqual(jpegDimensions(bytes),{width:1200,height:1200},`Feed image must be square: ${asset}`);
+   assert.deepEqual(pngDimensions(bytes),{width:1200,height:1200},`Feed image must be square: ${asset}`);
    assert.ok(bytes.length<=10*1024*1024,`Feed image exceeds 10 MB: ${asset}`);
    const hash=createHash('sha256').update(bytes).digest('hex').slice(0,12);
    assert.equal(picture,`${feedRoot}/${asset}?v=${hash}`,`Feed image URL and version must match the ordered asset: ${asset}`);
