@@ -357,14 +357,25 @@ feed_collections = feed_shop.findall('collections/collection')
 feed_destinations = {entry.findtext('url') for entry in feed_offers}
 assert feed_destinations == set(content_urls), 'Advertising feed must cover the published commercial landing pages'
 assert len(feed_offers) == len(feed_collections) == len(feed_destinations), 'Advertising feed must have one product and catalog per destination'
-feed_pictures = sorted({entry.findtext('picture') for entry in feed_offers + feed_collections})
+offer_pictures = {entry.get('id'): [node.text for node in entry.findall('picture')] for entry in feed_offers}
+collection_pictures = {entry.get('id'): [node.text for node in entry.findall('picture')] for entry in feed_collections}
+assert len(offer_pictures) == len(feed_offers) and len(collection_pictures) == len(feed_collections), 'Advertising feed IDs must be distinct'
+assert offer_pictures == collection_pictures, 'Advertising products and catalogs must use the same ordered pictures'
+assert all(len(pictures) == len(set(pictures)) == 5 for pictures in offer_pictures.values()), 'Advertising feed must have five distinct pictures per entry'
+feed_pictures = sorted({picture for pictures in offer_pictures.values() for picture in pictures})
+assert len(feed_pictures) == 5 * len(feed_offers), 'Advertising feed picture URLs must be distinct across products'
 for picture in feed_pictures:
     parsed = urllib.parse.urlsplit(picture)
     assert parsed.scheme == 'https' and parsed.netloc == 'artbalkon.site', 'Unexpected advertising picture host: ' + picture
+    assert re.fullmatch(r'/assets/optimized/direct-feed-square-v2/\d+-[1-5]\.png', parsed.path), 'Unexpected advertising picture path: ' + picture
     with opener.open(picture, timeout=30) as response:
         assert response.status == 200, 'Advertising picture must return HTTP 200 directly: ' + picture
-        assert response.headers.get_content_type() == 'image/jpeg', 'Advertising picture must remain JPEG: ' + picture
-        assert response.read() == Path('dist' + parsed.path).read_bytes(), 'Published advertising picture differs from the checked build: ' + picture
+        assert response.headers.get_content_type() == 'image/png', 'Advertising picture must have PNG Content-Type: ' + picture
+        picture_bytes = response.read()
+    assert picture_bytes == Path('dist' + parsed.path).read_bytes(), 'Published advertising picture differs from the checked build: ' + picture
+    assert 33 <= len(picture_bytes) <= 10 * 1024 * 1024 and picture_bytes[:16] == b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR', 'Invalid advertising PNG: ' + picture
+    assert (int.from_bytes(picture_bytes[16:20], 'big'), int.from_bytes(picture_bytes[20:24], 'big')) == (1200, 1200), 'Advertising picture must be 1200×1200: ' + picture
+    assert parsed.query == 'v=' + hashlib.sha256(picture_bytes).hexdigest()[:12], 'Advertising picture bytes do not match the URL hash: ' + picture
 print('Production advertising feed verified:', json.dumps({'products': len(feed_offers), 'catalogs': len(feed_collections), 'pictures': len(feed_pictures)}))
 
 # Check the About clip and its matching poster after the hosting upload.
