@@ -652,13 +652,14 @@ const feedOffers=[...feed.matchAll(/<offer id="([^"]+)"[^>]*>([\s\S]*?)<\/offer>
 });
 const feedCollections=[...feed.matchAll(/<collection id="([^"]+)">([\s\S]*?)<\/collection>/g)].map(([,id,body])=>readFeedEntry(id,body));
 for(const [label,entries] of [['products',feedOffers],['catalogs',feedCollections]]){
+ const expectedPictures=label==='products'?5:1;
  assert.equal(entries.length,headerFeedUrls.size,'Feed '+label+' must cover all advertised header services and home');
  assert.equal(new Set(entries.map(entry=>entry.id)).size,entries.length,'Feed '+label+' IDs must be unique');
  assert.deepEqual(new Set(entries.map(entry=>entry.url)),headerFeedUrls,'Feed '+label+' destinations must match the advertised header services');
  for(const entry of entries){
   for(const field of feedFields)assert.ok(entry[field],'Missing feed '+field+': '+entry.id);
-  assert.equal(entry.pictures.length,5,`Feed ${label} entry must have five pictures: ${entry.id}`);
-  assert.equal(new Set(entry.pictures).size,5,`Feed ${label} entry pictures must be distinct: ${entry.id}`);
+  assert.equal(entry.pictures.length,expectedPictures,`Feed ${label} entry must have ${expectedPictures} picture(s): ${entry.id}`);
+  assert.equal(new Set(entry.pictures).size,expectedPictures,`Feed ${label} entry pictures must be distinct: ${entry.id}`);
   const hashes=new Set();
   for(const [index,picture] of entry.pictures.entries()){
    const asset=`assets/optimized/direct-feed-square-v2/${entry.id}-${index+1}.png`;
@@ -669,10 +670,10 @@ for(const [label,entries] of [['products',feedOffers],['catalogs',feedCollection
    assert.equal(picture,`${feedRoot}/${asset}?v=${hash}`,`Feed image URL and version must match the ordered asset: ${asset}`);
    hashes.add(hash);
   }
-  assert.equal(hashes.size,5,`Feed ${label} entry pictures must have distinct content: ${entry.id}`);
+  assert.equal(hashes.size,expectedPictures,`Feed ${label} entry pictures must have distinct content: ${entry.id}`);
  }
 }
-assert.deepEqual(feedCollections,feedOffers,'Product and catalog records must have matching IDs, content and images');
+assert.deepEqual(feedCollections,feedOffers.map(entry=>({...entry,pictures:entry.pictures.slice(0,1)})),'Catalog records must match product metadata and use only the first picture');
 assert.doesNotMatch(feed,/<(?:price|oldprice|currencyId|sales_notes)\b/,'Feed must omit separate pricing fields');
 assert.equal(new Set(feedOffers.map(entry=>entry.name)).size,feedOffers.length,'Advertising titles must be distinct');
 const feedDescriptionIntents={
