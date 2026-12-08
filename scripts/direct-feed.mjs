@@ -54,7 +54,7 @@ ${e.pictures.map(picture=>`        <picture>${xml(picture)}</picture>`).join('\n
       </offer>`).join('\n');
  const collections=entries.map(e=>`      <collection id="${e.id}">
         <url>${xml(e.url)}</url>
-${e.pictures.map(picture=>`        <picture>${xml(picture)}</picture>`).join('\n')}
+        <picture>${xml(e.pictures[0])}</picture>
         <name>${xml(e.title)}</name>
         <description>${xml(e.description)}</description>
       </collection>`).join('\n');

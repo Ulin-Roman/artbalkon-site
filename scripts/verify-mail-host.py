@@ -363,8 +363,8 @@ assert len(feed_offers) == len(feed_collections) == len(feed_destinations), 'Adv
 offer_pictures = {entry.get('id'): [node.text for node in entry.findall('picture')] for entry in feed_offers}
 collection_pictures = {entry.get('id'): [node.text for node in entry.findall('picture')] for entry in feed_collections}
 assert len(offer_pictures) == len(feed_offers) and len(collection_pictures) == len(feed_collections), 'Advertising feed IDs must be distinct'
-assert offer_pictures == collection_pictures, 'Advertising products and catalogs must use the same ordered pictures'
-assert all(len(pictures) == len(set(pictures)) == 5 for pictures in offer_pictures.values()), 'Advertising feed must have five distinct pictures per entry'
+assert collection_pictures == {id_: pictures[:1] for id_, pictures in offer_pictures.items()}, 'Advertising catalogs must use the first product picture only'
+assert all(len(pictures) == len(set(pictures)) == 5 for pictures in offer_pictures.values()), 'Advertising offers must have five distinct pictures per entry'
 feed_pictures = sorted({picture for pictures in offer_pictures.values() for picture in pictures})
 assert len(feed_pictures) == 5 * len(feed_offers), 'Advertising feed picture URLs must be distinct across products'
 for picture in feed_pictures:
@@ -379,7 +379,7 @@ for picture in feed_pictures:
     assert 33 <= len(picture_bytes) <= 10 * 1024 * 1024 and picture_bytes[:16] == b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR', 'Invalid advertising PNG: ' + picture
     assert (int.from_bytes(picture_bytes[16:20], 'big'), int.from_bytes(picture_bytes[20:24], 'big')) == (1200, 1200), 'Advertising picture must be 1200×1200: ' + picture
     assert parsed.query == 'v=' + hashlib.sha256(picture_bytes).hexdigest()[:12], 'Advertising picture bytes do not match the URL hash: ' + picture
-print('Production advertising feed verified:', json.dumps({'products': len(feed_offers), 'catalogs': len(feed_collections), 'pictures': len(feed_pictures)}))
+print('Production advertising feed verified:', json.dumps({'products': len(feed_offers), 'catalogs': len(feed_collections), 'pictures': len(feed_pictures), 'catalog_pictures': sum(map(len, collection_pictures.values()))}))
 
 # Check the About clip and its matching poster after the hosting upload.
 ambient = re.search(r'<video\b(?=[^>]*\bdata-ambient-video\b)[^>]*>', html)
