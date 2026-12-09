@@ -276,6 +276,12 @@ for url in content_urls:
     assert_no_retired_portfolio_links(page_html, path)
     actual = seo_snapshot(page_html, url)
     expected_html = Path('dist' + path + 'index.html').read_text(encoding='utf-8')
+    expected_calculators = 0 if path == '/osteklenie-kottedzhej/' else 1
+    for calculator_id in ('finishing-calculator', 'finishing-calc-modal'):
+        calculator_pattern = r'\bid="' + calculator_id + r'"'
+        assert len(re.findall(calculator_pattern, page_html)) == expected_calculators, 'Unexpected published calculator block/modal count: ' + url
+    price_pattern = r'<p class="landing-price">[\s\S]*?</p>'
+    assert re.findall(price_pattern, page_html) == re.findall(price_pattern, expected_html), 'Published hero price differs from checked build: ' + url
     promotion_pattern = r'<span\b(?=[^>]*\bdata-promotion-month\b)[^>]*>([^<]+)</span>'
     expected_months = re.findall(promotion_pattern, expected_html)
     assert len(expected_months) >= 2, 'Checked promotion must include the badge and dialog month: ' + url

@@ -96,8 +96,13 @@ assertGlazingChoice(homeHtml,'Home source');
 const publishedConsultationServices=services.filter(service=>!['balkon-pod-klyuch',...bundledServiceSlugs].includes(service.slug));
 assert.equal(publishedConsultationServices.length,19,'Every published service route needs consultation coverage');
 const consultationPages=services.map(service=>[service.slug,servicePageWithSeo(service),service]);
-// The calculator is the second content block on every landing page, with one modal.
+// The balcony calculator is the second block except on the cottage glazing page.
 for(const [label,html] of [['home',homeHtml],...consultationPages]){
+ if(label==='osteklenie-kottedzhej'){
+  assert.doesNotMatch(html,/\bid="(?:finishing-calculator|finishing-calc-modal)"|\bdata-finishing-calculator\b|\bdata-calc-controls\b|\bdata-calc-lead\b/,label+': the balcony calculator must not be rendered for houses and cottages');
+  assert.doesNotMatch(html,/href="#(?:finishing-calculator|finishing-calc-modal)"/,label+': no broken calculator anchors');
+  continue;
+ }
  assert.equal((html.match(/\bid="finishing-calculator"/g)||[]).length,1,label+': exactly one finishing calculator');
  assert.equal((html.match(/\bid="finishing-calc-modal"/g)||[]).length,1,label+': exactly one calculator modal');
  assert.match(html,/^<section\b[^>]*\blanding-hero\b[^>]*>[\s\S]*?<\/section>\s*<section\b[^>]*\bid="finishing-calculator"/,label+': calculator must directly follow the hero');
@@ -995,14 +1000,14 @@ for(const key of ['title','before','after'])assert.equal(new Set(newPairs.map(pa
 assert.equal(new Set(newPairs.flatMap(pair=>[pair.before,pair.after])).size,108);
 assert.equal(new Set(allPhotoPairs.map(pair=>pair.title)).size,new Set(allPhotoPairs.map(portfolioCaseId)).size,'Public case IDs may not collide');
 const confirmedLandingPrices={
- 'osteklenie-balkona-s-vynosom':7000,
- 'osteklenie-balkona-v-hrushchevke':7000,
+ 'osteklenie-balkona-s-vynosom':11000,
+ 'osteklenie-balkona-v-hrushchevke':11000,
  'otdelka-balkona-pvh-panelyami':2500,
  'otdelka-balkona-laminatom':3800,
  'otdelka-balkona-vagonkoj':4000,
  'otdelka-balkona-kvarcvinilom':5700,
  'otdelka-balkona-derevom':6600,
- 'razdvizhnoe-osteklenie':7000
+ 'razdvizhnoe-osteklenie':11000
 };
 for(const definition of newLandingDefinitions){
  const service=services.find(service=>service.slug===definition.slug),gallery=serviceBeforeAfterProjects[definition.slug];

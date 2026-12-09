@@ -10,21 +10,21 @@ const reference=JSON.parse(await readFile(new URL('./fixtures/calculator-estimat
 const ownDefault={walls:'laminate',ceiling:'pvc',floor:'laminate',glazing:'warm',insulation:'yes'};
 const userSelection={walls:'parquet',ceiling:'stretch',floor:'vinyl',exterior:'siding',glazing:'cold',insulation:'yes',lighting:'spots'};
 const enabledState=(length,width,selected)=>({length:String(length),width:String(width),...selected,...Object.fromEntries(Object.keys(selected).map(key=>[key+'-enabled','on']))});
-// Site prices approved on 29 October; keep the original reference fixture intact.
+// Site prices updated on 9 December; keep the original reference fixture intact.
 // These fixed amounts also retain the original floating-point rounding edges.
 const siteGlazingTotals={
- 100:{cold:11200,warm:17600},
- 200:{cold:22400,warm:35200},
- 299:{cold:33489,warm:52625},
- 300:{cold:33601,warm:52801},
- 400:{cold:44800,warm:70400},
- 1200:{cold:134401,warm:211201}
+ 100:{cold:17600,warm:18880},
+ 200:{cold:35200,warm:37760},
+ 299:{cold:52625,warm:56452},
+ 300:{cold:52801,warm:56641},
+ 400:{cold:70400,warm:75520},
+ 1200:{cold:211201,warm:226561}
 };
 
 test('calculator glazing shares the site prices while other work rates stay independent',()=>{
  assert.deepEqual(CALCULATOR_RATES,{...reference.rates,glazing:{cold:prices.cold,warm:prices.warm}});
  assert.equal(CALCULATOR_RATES.glazing,GLAZING_PRICES);
- assert.deepEqual(Object.fromEntries(['cold','warm','panoramic','insulation','finishing','repair','turnkey'].map(key=>[key,prices[key]])),{cold:7000,warm:11000,panoramic:11500,insulation:700,finishing:1900,repair:null,turnkey:null});
+ assert.deepEqual(Object.fromEntries(['cold','warm','panoramic','insulation','finishing','repair','turnkey'].map(key=>[key,prices[key]])),{cold:11000,warm:11800,panoramic:11500,insulation:700,finishing:1900,repair:null,turnkey:null});
  assert.deepEqual(finishingWallRates,{pvc:2500,laminate:3800,lining:4000,parquet:4000,wood:4500,lipa:6600});
  assert.ok(Object.isFrozen(CALCULATOR_RATES));
  for(const rates of Object.values(CALCULATOR_RATES))assert.ok(Object.isFrozen(rates));
@@ -75,18 +75,18 @@ for(const fixture of reference.fixtures){
 }
 
 test('mixed estimates use site glazing prices including no insulation',()=>{
- assert.equal(calculateFinishingEstimate(enabledState(300,120,userSelection)).total,237354);
- assert.equal(calculateFinishingEstimate(enabledState(300,120,{...userSelection,exterior:'metal',lighting:'pendant'})).total,240014);
+ assert.equal(calculateFinishingEstimate(enabledState(300,120,userSelection)).total,256554);
+ assert.equal(calculateFinishingEstimate(enabledState(300,120,{...userSelection,exterior:'metal',lighting:'pendant'})).total,259214);
  const noInsulation=calculateFinishingEstimate(enabledState(300,120,{walls:'pvc',ceiling:'pvc',floor:'linoleum',exterior:'metal',glazing:'cold',insulation:'no',lighting:'pendant'}));
- assert.equal(noInsulation.valid,true);assert.equal(noInsulation.total,142501);
+ assert.equal(noInsulation.valid,true);assert.equal(noInsulation.total,161701);
  assert.ok(!noInsulation.items.some(item=>item.key==='insulation'));
 });
 
 test('floating-point ceil is preserved rather than rounding the area first',()=>{
  const result=calculateFinishingEstimate(enabledState(300,70,{walls:'pvc',glazing:'cold'}));
  assert.equal(result.items.find(item=>item.key==='walls').amount,50541);
- assert.equal(result.items.find(item=>item.key==='glazing').amount,33601);
- assert.equal(result.total,84142);
+ assert.equal(result.items.find(item=>item.key==='glazing').amount,52801);
+ assert.equal(result.total,103342);
 });
 
 test('disabled work and stale disabled material values contribute nothing',()=>{
@@ -127,5 +127,5 @@ test('the helper does not mutate caller state or retain mutable result objects',
  const state=Object.freeze(enabledState(200,70,userSelection)),snapshot={...state};
  const first=calculateFinishingEstimate(state);assert.deepEqual(state,snapshot);
  first.items[0].amount=0;first.areas.walls=0;
- const second=calculateFinishingEstimate(state);assert.equal(second.total,140389);assert.equal(second.items[0].amount,63956);assert.equal(second.areas.walls,10.84);
+ const second=calculateFinishingEstimate(state);assert.equal(second.total,153189);assert.equal(second.items[0].amount,63956);assert.equal(second.areas.walls,10.84);
 });
