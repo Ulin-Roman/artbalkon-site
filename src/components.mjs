@@ -514,7 +514,7 @@ export function servicePageWithSeo(s,{home=false}={}){
  const scopedQuiz=quiz(s,{consultation:true,withGift:s.slug==='holodnoe-osteklenie'});
  const finishingMaterials=(/^otdelka-(?:balkonov|lodzhii)$/.test(s.slug)||s.slug==='osteklenie-i-otdelka-balkonov')?sourceServiceDetailsSection(s):'';
  const finishingOptions=s.slug==='otdelka-balkonov'?finishingStylesSection():'';
- const calculator=finishingCalculator().replace('CALCULATOR_CONTACT_FIELDS',contactFields('finishing-calc-consent'));
+ const calculator=s.slug==='osteklenie-kottedzhej'?'':finishingCalculator().replace('CALCULATOR_CONTACT_FIELDS',contactFields('finishing-calc-consent'));
  const openingSections=isTurnkey
   ?completeProjectSections(s,{home})
   :`${beforeAfterSection(serviceProjects,{serviceTitle:s.title,photoCards:s.slug==='osteklenie-balkonov'})}${scopedQuiz}${finishingMaterials}${insulationMaterialsSection(s)}${thermalAfterMaterials?thermalSection:''}${partnerBrandsSection()}${promotionSection(s)}${reviewsSection()}${thermalAfterMaterials?'':thermalSection}${aboutAndWasteSection(s)}${finishingOptions}`;
