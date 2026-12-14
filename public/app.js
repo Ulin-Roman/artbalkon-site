@@ -83,6 +83,14 @@ import {promotionMonth} from './promotion-month.mjs';
   }));
  }
 
+ // Match the number that the visitor sees, including Callibri substitutions.
+ function contactPhone(){
+  const link=$('header a.phone[href^="tel:"]');
+  const number=link?.getAttribute('href')?.slice(4).replace(/[^0-9]/g,'');
+  const text=link?.textContent.trim();
+  if(/^7[0-9]{10}$/.test(number)&&text?.replace(/[^0-9]/g,'')===number)return {href:'tel:+'+number,text};
+  return {href:'tel:+74951653905',text:'+7 (495) 165-39-05'};
+ }
  let config={},configRequest=null,configLoaded=false;
  function loadConfig(){
   if(configLoaded)return Promise.resolve(config);
@@ -91,7 +99,7 @@ import {promotionMonth} from './promotion-month.mjs';
   configRequest=fetch(new URL('site-config.json',siteBase),{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c))throw Error();
   config=c;
-  if(!c.leadEndpoint)document.querySelectorAll('[data-lead-form]').forEach(form=>{const note=form.querySelector('.form-error');if(note)note.textContent='Для расчёта позвоните нам: +7 (495) 165-39-05. Отправка заявок через сайт пока не подключена.';});
+  if(!c.leadEndpoint)document.querySelectorAll('[data-lead-form]').forEach(form=>{const note=form.querySelector('.form-error');if(note)note.textContent='Для расчёта позвоните нам по номеру '+contactPhone().text+'. Отправка заявок через сайт пока не подключена.';});
   if(c.whatsapp){try{const url=new URL(c.whatsapp);if(['wa.me','api.whatsapp.com','www.whatsapp.com'].includes(url.hostname)&&url.protocol==='https:')document.querySelectorAll('.final-links').forEach(container=>{const link=document.createElement('a');link.className='messenger';link.href=url.href;link.target='_blank';link.rel='noopener';link.dataset.event='whatsapp_click';link.textContent='Написать в WhatsApp ↗';container.append(link);});}catch{}}
   scheduleIdle(()=>{(c.externalScripts||[]).forEach(s=>{try{const url=new URL(typeof s==='string'?s:s.src);if(url.protocol!=='https:')return;const tag=document.createElement('script');tag.src=url.href;tag.async=true;if(s.id)tag.id=s.id;document.head.append(tag);}catch{}});});
   configLoaded=true;return config;
@@ -287,7 +295,8 @@ import {promotionMonth} from './promotion-month.mjs';
   const icon=document.createElement('span');icon.className='success-icon';icon.textContent='✓';icon.setAttribute('aria-hidden','true');
   const title=document.createElement('h3');title.textContent=preview?'Спасибо! Форма работает.':form.dataset.leadForm==='callback-popup'?'Заявка на звонок отправлена':'Спасибо! Заявка принята.';
   const text=document.createElement('p');text.textContent=preview?'Это предварительный просмотр сайта. Тестовая заявка сохранена, но менеджеру пока не отправлена.':form.dataset.leadForm==='callback-popup'?'Позвоним вам, обсудим балкон или лоджию и ответим на вопросы.':'Свяжемся с вами, уточним детали и подготовим предварительный расчёт.';
-  const phone=document.createElement('a');phone.className='text-link';phone.href='tel:+74951653905';phone.dataset.event='phone_click';phone.textContent='Позвонить: +7 (495) 165-39-05';
+  const contact=contactPhone(),phone=document.createElement('a');
+  phone.className='text-link';phone.href=contact.href;phone.dataset.event='phone_click';phone.textContent='Позвонить по номеру '+contact.text;
   box.append(icon,title,text);if(form.dataset.leadForm!=='callback-popup')box.append(phone);form.replaceChildren(box);
   const dialog=form.closest('.application-modal,.quiz-modal,.retention-modal');
   if(dialog){dialog.classList.add('is-submitted');title.id=dialog.id+'-success-title';dialog.setAttribute('aria-labelledby',title.id);}
@@ -299,7 +308,7 @@ import {promotionMonth} from './promotion-month.mjs';
    const submit=form.querySelector('[type="submit"]'),error=form.querySelector('.form-error');
    submitting=true;submit.disabled=true;submit.setAttribute('aria-busy','true');const old=submit.innerHTML;submit.textContent='Отправляем…';error.textContent='';
    try{
-    await loadConfig();if(!config.leadEndpoint)throw new Error('Отправка заявок через сайт пока не подключена. Позвоните нам: +7 (495) 165-39-05.');const values=Object.fromEntries(new FormData(form));id=id||crypto.randomUUID();
+    await loadConfig();if(!config.leadEndpoint)throw new Error('Отправка заявок через сайт пока не подключена. Позвоните нам по номеру '+contactPhone().text+'.');const values=Object.fromEntries(new FormData(form));id=id||crypto.randomUUID();
     const {response,result}=await sendLead(config.leadEndpoint,{...values,consent:values.consent==='on',form:form.dataset.leadForm,attribution,page:location.pathname,requestId:id});
     if(!response.ok||result.ok!==true)throw new Error(result.message||'Не удалось отправить заявку.');
     retentionController?.leadSucceeded();
@@ -439,7 +448,8 @@ import {promotionMonth} from './promotion-month.mjs';
  if(finishCalculator){
   const controls=finishCalculator.querySelector('[data-calc-controls]'),dialog=finishCalculator.querySelector('dialog');
   const currency=n=>Math.round(n).toLocaleString('ru-RU')+' ₽',quantity=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
-  // Estimates stay immediate; download the drawing module only near the section.
+  // The preview may sit far below the first controls on narrow screens.
+  const preview=finishCalculator.querySelector('.finish-calc-preview')||finishCalculator;
   let calculatorObserver=null;
   const calculatorSceneEvents=['pointerdown','focusin','input','change'];
   const calculatorScene=createCalculatorSceneLoader({
@@ -462,10 +472,22 @@ import {promotionMonth} from './promotion-month.mjs';
   let calculation='',calculationView=null;
   const read=()=>{const state=Object.fromEntries(new FormData(controls));state.insulation=state['insulation-enabled']?'yes':'no';return state;};
   const materialName=key=>controls.querySelector(`input[name="${key}"]:checked`)?.closest('label').querySelector('.finish-calc-swatch+span')?.textContent||'';
+  const groups=[...controls.querySelectorAll('[data-calc-group]')].map(group=>({
+   toggle:group.querySelector('input[type="checkbox"]'),options:group.querySelectorAll('input[type="radio"]')
+  }));
+  let previousState=null;
   function updateEstimate(){
-   finishCalculator.querySelectorAll('[data-calc-group]').forEach(group=>{const toggle=group.querySelector('input[type="checkbox"]');if(toggle)group.querySelectorAll('input[type="radio"]').forEach(input=>input.disabled=!toggle.checked);});
-   const state=read(),estimate=calculateFinishingEstimate(state);
+   for(const {toggle,options} of groups){
+    if(!toggle)continue;
+    const disabled=!toggle.checked;
+    for(const option of options)if(option.disabled!==disabled)option.disabled=disabled;
+   }
+   const state=read(),key=JSON.stringify(state);
+   // A single selection normally fires both input and change. Do not redraw it twice.
+   if(key===previousState&&controls.checkValidity())return;
+   const estimate=calculateFinishingEstimate(state);
    const valid=controls.checkValidity()&&estimate.valid;
+   previousState=valid?key:null;
    finishCalculator.querySelector('[data-calc-error]').textContent=valid?'':'Укажите размеры в пределах, указанных в полях.';
    finishCalculator.querySelector('[data-calc-request]').disabled=!valid;
    if(!valid){calculation='';calculationView=null;finishCalculator.querySelector('[data-calc-total]').textContent='—';finishCalculator.querySelector('[data-calc-from]').hidden=true;return;}
@@ -503,8 +525,8 @@ import {promotionMonth} from './promotion-month.mjs';
   dialog.querySelector('[data-calc-close]').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
   updateEstimate();
   if('IntersectionObserver' in window){
-   calculatorObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))startCalculatorScene();},{rootMargin:'400px 0px'});
-   calculatorObserver.observe(finishCalculator);
+   calculatorObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))startCalculatorScene();},{rootMargin:'64px 0px'});
+   calculatorObserver.observe(preview);
   }else startCalculatorScene();
  }
 
