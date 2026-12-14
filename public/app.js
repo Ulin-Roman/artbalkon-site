@@ -215,10 +215,29 @@ import {promotionMonth} from './promotion-month.mjs';
   const resizeSlides=()=>responsiveSlides.forEach(slide=>{slide.sizes=slideSizes(slide);});
   if('ResizeObserver' in window)new ResizeObserver(resizeSlides).observe(heroSlider);
   else addEventListener('resize',resizeSlides,{passive:true});
-  const showHeroSlide=(index,preloadNext=true)=>{heroIndex=index;loadSlide(slides[heroIndex]);slides.forEach((slide,i)=>{const active=i===heroIndex;slide.classList.toggle('is-active',active);slide.setAttribute('aria-hidden',String(!active));});if(preloadNext)loadSlide(slides[(heroIndex+1)%slides.length]);};
-  const stopHeroSlider=()=>{if(heroTimer){clearInterval(heroTimer);heroTimer=0;}};
-  const startHeroSlider=()=>{if(document.hidden||reducedMotion.matches||slides.length<2||heroTimer)return;loadSlide(slides[(heroIndex+1)%slides.length]);heroTimer=setInterval(()=>showHeroSlide((heroIndex+1)%slides.length),3000);};
-  showHeroSlide(0,false);
+  // Keep the first view free of speculative downloads. Keep the current photo
+  // visible until its replacement has actually decoded, even on a slow link.
+  const advanceHero=async()=>{
+   const turn=heroTimer;
+   if(!turn||document.hidden||reducedMotion.matches)return;
+   heroIndex=(heroIndex+1)%slides.length;
+   const next=slides[heroIndex];
+   next.fetchPriority='low';
+   loadSlide(next);
+   try{
+    await next.decode();
+    if(turn!==heroTimer||document.hidden||reducedMotion.matches)return;
+    for(const slide of slides){
+     slide.classList.toggle('is-active',slide===next);
+     slide.setAttribute('aria-hidden',String(slide!==next));
+    }
+   }catch{ /* Skip a broken image without hiding the previous one. */ }
+   if(turn===heroTimer)heroTimer=setTimeout(advanceHero,3000);
+  };
+  const stopHeroSlider=()=>{clearTimeout(heroTimer);heroTimer=0;};
+  const startHeroSlider=()=>{
+   if(!document.hidden&&!reducedMotion.matches&&slides.length>1&&!heroTimer)heroTimer=setTimeout(advanceHero,3000);
+  };
   mountVisibleActivity({element:heroSlider,start:startHeroSlider,stop:stopHeroSlider,reducedMotion});
  }
  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
