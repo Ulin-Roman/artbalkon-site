@@ -26,13 +26,15 @@ const optimizeHtml=(html,pagePath)=>html.replace(/https:\/\/[^"\s<>]+\/assets\/[
  return entry?url.replace(asset,entry.src):url;
 }).replace(/href="(\/assets\/certificates\/[^"<>]+)"/g,(_,src)=>'href="'+(responsiveImages[src]?.src||src)+'"').replace(/(data-(?:before|after)=")([^"]+)(")/g,(_,prefix,src,suffix)=>prefix+comparisonAsset(src)+suffix).replace(/<img\b[^>]*>/g,tag=>{
  const src=imageSource(tag),entry=responsiveImages[src];if(!entry)return tag;
- // Keep desktop cover crops full-size; mobile frames have a bounded height.
+ // Account for cover cropping in the quiz photo as well as the width of its column.
  if(tag.includes('data-estimate-image')){
   const largest=entry.variants?.reduce((a,v)=>v.width>(a?.width||0)?v:a,null);
   const fullSize=largest?.src||entry.src,ratio=entry.width/entry.height;
   if(!Number.isFinite(ratio)||ratio<=0)throw Error('Missing estimate photo dimensions: '+src);
   const mobileCover='max(calc(100vw - 32px), clamp('+Math.ceil(240*ratio)+'px, '+(75*ratio).toFixed(4)+'vw, '+Math.ceil(480*ratio)+'px))';
-  const sizes='(max-width:800px) '+mobileCover+', '+(largest?.width||entry.width)+'px';
+  // The desktop column is at most 45% of 1328px. Leave room for taller quiz steps.
+  const desktopCover=Math.min(largest?.width||entry.width,Math.max(600,Math.ceil(800*ratio)));
+  const sizes='(max-width:800px) '+mobileCover+', '+desktopCover+'px';
   return tag.replace(/\s(?:srcset|sizes)="[^"]*"/g,'').replace('src="'+src+'"','src="'+fullSize+'"').replace('>',' srcset="'+entry.variants.map(v=>v.src+' '+v.width+'w').join(', ')+'" sizes="'+sizes+'">');
  }
  // Cover crops need enough source pixels for both the card width and height.
@@ -41,6 +43,9 @@ const optimizeHtml=(html,pagePath)=>html.replace(/https:\/\/[^"\s<>]+\/assets\/[
  let sizes;
  if(/\bclass="[^"]*\bhero-image\b/.test(tag)){
   sizes=heroImageSizes(entry.width/entry.height,{insulation:pagePath==='/uteplenie-balkonov/',preserveDesktop:!preciselySizedDesktopHeroPaths.has(pagePath)});
+ }else if(src.startsWith('/assets/finishing-materials/')){
+  // Square samples are 88/116 CSS pixels plus the 6% hover zoom.
+  sizes='(max-width:640px) 94px, 123px';
  }else if(finishingPhoto){
   const ratio=entry.width/entry.height,small=Number(finishingPhoto[1])<2;
   if(!Number.isFinite(ratio)||ratio<=0)throw Error('Missing finishing photo dimensions: '+src);
