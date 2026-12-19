@@ -125,6 +125,15 @@ async function checkInteractions(browser){
      phones:[...document.querySelectorAll('a[href^="tel:"]')].map(a=>a.href),hidden:tail?.querySelectorAll('*').length||0};
    });
    assert.ok(info.phones.length>=4&&new Set(info.phones).size===1);
+   // Parse the phone anchors the same way a selector-scoped tracker sees them.
+   const checkPhones=()=>p.evaluate(()=>{
+    const links=[...document.querySelectorAll('a[href^="tel:"]')];
+    const invalid=links.filter(a=>a.textContent.replace(/\D/g,'')!==a.href.replace(/\D/g,'')||a.dataset.event!=='phone_click');
+    const labels=links.filter(a=>a.matches('.quiz-phone')&&(!a.querySelector('strong')||!a.textContent.includes('Или просто позвоните')));
+    return {count:links.length,invalid:invalid.length,labels:labels.length,status:links.filter(a=>a.querySelector('[data-phone-status]')).length};
+   });
+   const initialPhones=await checkPhones();
+   assert.deepEqual(initialPhones,{count:info.phones.length,invalid:0,labels:0,status:2});
    assert.equal(await p.locator('#comparison-title').textContent(),info.lastTitle);
    await gallery.locator('.comparison-next').click();
    assert.equal(new URL(p.url()).searchParams.get('case'),cases[0]);
@@ -171,6 +180,7 @@ async function checkInteractions(browser){
    const old=await summary();assert.equal(await summary(),old);
    await p.locator('[data-calc-controls] input[name=walls]:not(:checked)').first().evaluate(el=>el.click());
    assert.notEqual(await summary(),old);
+   assert.deepEqual(await checkPhones(),initialPhones);
    assert.deepEqual(errors,[]);
    console.log('Interaction pass '+path+' '+width+'px: '+cases.length+' cases, '+initial+' active elements, '+info.hidden+' deferred, '+info.phones.length+' phone links');
    await p.close();
@@ -236,7 +246,10 @@ async function checkCalculatorPaints(context){
   assert.notEqual(createHash('sha256').update(await image()).digest('hex'),createHash('sha256').update(initial).digest('hex'));
   const draws=await p.evaluate(()=>window.paintStats.frames);
   console.log('Calculator preview '+width+'px draws after reveal='+draws+' final price='+previous);
-  assert.ok(draws>0);
+  if(!visible){
+   assert.equal(stats.frames,0,'Offscreen changes must not redraw the invisible scene');
+   assert.equal(draws,1,'Reveal must draw only the final selection');
+  }else assert.ok(draws>0);
   assert.deepEqual(errors,[]);
   await p.close();
  }
