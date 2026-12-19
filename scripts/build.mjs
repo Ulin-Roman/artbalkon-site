@@ -283,7 +283,7 @@ async function encodeHero(src,width){
  if(meta.width!==width||meta.hasAlpha||meta.pages>1)return;
  const pixels=data=>sharp(data).removeAlpha().greyscale().raw().toBuffer({resolveWithObject:true});
  const original=await pixels(input);
- for(const quality of [54,62,70]){
+ for(const quality of [54,62,70,76]){
   const data=await sharp(input).avif({quality,effort:5,chromaSubsampling:'4:2:0'}).toBuffer();
   if(data.length>=input.length)break;
   const decoded=await pixels(data);
@@ -310,7 +310,8 @@ async function firstPhoto(html,pagePath){
   variants.push(image);
  }
  // A complete set keeps the browser's original density and resolution choices.
- if(!variants.some(v=>v.width>=640&&v.data.length<=v.webp*0.9))return html;
+ const targetWidth=Math.min(640,Math.max(...variants.map(v=>v.width)));
+ if(!variants.some(v=>v.width>=targetWidth&&v.data.length<=v.webp*0.9))return html;
  await mkdir('dist/assets/derived',{recursive:true});
  for(const v of variants)await writeFile('dist'+v.path,v.data);
  const candidates=variants.map(v=>v.path+' '+v.width+'w').join(', ');
