@@ -40,7 +40,9 @@ jobs:
           fi
           convert -version
       - name: Install build dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm install --no-save --ignore-scripts --no-audit --no-fund sharp@0.34.3
       - name: Sync Yandex review summary
         run: |
           node --test scripts/yandex-reviews.test.mjs
