@@ -20,7 +20,7 @@ try{
  // Serve fonts and images from the build. Block all external connections.
  await context.route('**/*',route=>{
   const url=new URL(route.request().url());
-  if(url.origin==='https://layout.test'&&/^\/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:woff2|webp|jpe?g|png|svg)$/i.test(url.pathname)){
+  if(url.origin==='https://layout.test'&&/^\/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:woff2|webp|avif|jpe?g|png|svg)$/i.test(url.pathname)){
    return route.fulfill({path:'dist'+url.pathname,headers:{'Access-Control-Allow-Origin':'*'}});
   }
   return route.abort();
@@ -83,6 +83,7 @@ try{
  assert.equal(sheets.size,3);
  assert.ok(count>=20*widths.length);
  console.log('CSS parity: '+count+' comparisons passed. Tracking tags and hashes verified.');
+ await checkFirstPhoto(browser);
  await checkInteractions(browser);
 }finally{await browser.close();}
 
@@ -95,7 +96,7 @@ async function checkInteractions(browser){
   if(u.origin!=='https://interaction.test'||route.request().method()!=='GET')return route.abort();
   if(published.has(u.pathname))return route.fulfill({contentType:'text/html; charset=utf-8',body:published.get(u.pathname)});
   if(u.pathname==='/site-config.json')return route.fulfill({json:{leadEndpoint:'/disabled'}});
-  if(/^\/(?:[\w-]+\.(?:css|js)|assets\/(?:[\w-]+\/)*[\w.-]+\.(?:woff2|webp|jpe?g|png|svg))$/i.test(u.pathname))return route.fulfill({path:'dist'+u.pathname});
+  if(/^\/(?:[\w-]+\.(?:css|js)|assets\/(?:[\w-]+\/)*[\w.-]+\.(?:woff2|webp|avif|jpe?g|png|svg))$/i.test(u.pathname))return route.fulfill({path:'dist'+u.pathname});
   return route.abort();
  });
  for(const path of ['/','/otdelka-balkonov/']){
@@ -175,4 +176,58 @@ async function checkInteractions(browser){
   }
  }
  await context.close();
+}
+
+// Compare a cold AVIF navigation with the original WebP markup in isolation.
+// A fresh context per viewport keeps the browser from reusing a larger image.
+async function checkFirstPhoto(browser){
+ let passes=0;
+ for(const path of ['/','/otdelka-balkonov/']){
+  const html=(await read('dist'+path+'index.html')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link rel="(?:preconnect|dns-prefetch)"[^>]*>/g,'');
+  const match=html.match(/<picture style="display:contents"><source type="image\/avif" srcset="([^"]+)" sizes="([^"]+)">(<img class="hero-image is-active"[^>]*>)<\/picture>/);
+  assert.ok(match,'Missing AVIF hero on '+path);
+  const [,srcset,sizes,img]=match;
+  const webSet=img.match(/ srcset="([^"]+)"/)[1];
+  const candidates=set=>new Map(set.split(', ').map(s=>s.split(' ')));
+  const av=candidates(srcset),web=candidates(webSet);
+  assert.deepEqual([...av.values()],[...web.values()]);
+  assert.ok(img.includes(' sizes="'+sizes+'"'));
+  const hints=html.match(/<link rel="preload" as="image"[^>]*>/g)||[];
+  assert.equal(hints.length,1);
+  for(const field of ['type="image/avif"','fetchpriority="high"','imagesrcset="'+srcset+'"','imagesizes="'+sizes+'"'])assert.ok(hints[0].includes(field));
+  const fallback=html.replace(match[0],()=>img).replace(hints[0],()=>hints[0].replace(' type="image/avif"','').replace(srcset,webSet));
+  for(const [width,dpr] of [[320,1],[375,2],[412,1.75],[430,3],[640,2],[768,1],[1280,1],[1440,2]]){
+   const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:dpr,locale:'ru-RU',reducedMotion:'reduce'});
+   const render=async(markup,urls)=>{
+    const p=await context.newPage(),requested=[];
+    await p.route('**/*',route=>{
+     const u=new URL(route.request().url());
+     if(u.origin!=='https://photo.test')return route.abort();
+     if(u.pathname===path)return route.fulfill({contentType:'text/html; charset=utf-8',body:markup});
+     if(av.has(u.pathname)||web.has(u.pathname))requested.push(u.pathname);
+     if(av.has(u.pathname)||web.has(u.pathname)||/^\/(?:styles(?:-services)?\.css|assets\/fonts\/[\w.-]+\.woff2)$/.test(u.pathname))return route.fulfill({path:'dist'+u.pathname});
+     return route.abort();
+    });
+    await p.goto('https://photo.test'+path);
+    const info=await p.evaluate(async()=>{
+     const img=document.querySelector('img.hero-image.is-active');
+     await Promise.all([img.decode(),document.fonts.ready]);
+     const r=img.getBoundingClientRect(),s=getComputedStyle(img);
+     return {src:new URL(img.currentSrc).pathname,layout:[r.left,r.top,r.width,r.height,s.objectFit,s.objectPosition,img.alt,img.naturalWidth,img.naturalHeight]};
+    });
+    assert.ok(urls.has(info.src),path+' '+width+'px unexpected hero '+info.src);
+    assert.deepEqual(requested,[info.src],path+' '+width+'px preload must be reused');
+    await p.close();
+    return {...info,w:urls.get(info.src),bytes:(await readFile('dist'+info.src)).length};
+   };
+   const old=await render(fallback,web),next=await render(html,av);
+   assert.deepEqual(next.layout,old.layout,path+' '+width+'px hero layout');
+   assert.equal(next.w,old.w);
+   assert.ok(next.bytes<old.bytes);
+   console.log('Hero parity '+path+' '+width+'@'+dpr+' '+next.w+' '+old.bytes+' -> '+next.bytes+' bytes, one request');
+   passes++;
+   await context.close();
+  }
+ }
+ console.log('Hero checks passed: '+passes);
 }
