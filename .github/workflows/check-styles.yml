@@ -1,0 +1,40 @@
+name: Check page styles and tracking markup
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/*.css'
+      - 'public/app.js'
+      - 'scripts/build.mjs'
+      - 'scripts/optimize.mjs'
+      - 'scripts/check-style-parity.mjs'
+      - 'src/components.mjs'
+      - '.github/workflows/check-styles.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare-styles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install build and browser test dependencies
+        run: |
+          npm ci
+          npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Build and verify the site without deployment
+        run: |
+          npm run build
+          npm run check
+          node --test scripts/optimize.test.mjs
+      - name: Compare layouts with the unpruned CSS and verify tracking markup
+        run: node scripts/check-style-parity.mjs
