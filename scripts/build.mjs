@@ -252,13 +252,81 @@ async function prepareMedia(html){
  });
  return fallback?html.replace('</head>',()=>fallback+'</head>'):html;
 }
-// Copy final URL candidates after the Pages prefix is applied. No fallback href:
-// browsers without responsive preload support must not request a second file.
+// Optional at development time. Both CI builds install the same pinned encoder.
+// Compare each candidate to the actual WebP that the old markup would request.
+const {default:sharp}=await import('sharp').catch(error=>{
+ if(error.code!=='ERR_MODULE_NOT_FOUND'||process.env.GITHUB_ACTIONS)throw error;
+ return {};
+});
+const encodedHeroes=new Map();
+function structuralSimilarity(a,b,width,height){
+ // Mean local luminance SSIM, 8x8 windows, 8-bit constants. Avoid averaged
+ // scores over a single full-size window, which can hide loss of texture.
+ let sum=0,blocks=0;
+ for(let y=0;y<height;y+=8)for(let x=0;x<width;x+=8){
+  let u=0,v=0,aa=0,bb=0,ab=0,n=0;
+  for(let row=y;row<Math.min(y+8,height);row++){
+   const end=row*width+Math.min(x+8,width);
+   for(let i=row*width+x;i<end;i++){
+    const p=a[i],q=b[i];u+=p;v+=q;aa+=p*p;bb+=q*q;ab+=p*q;n++;
+   }
+  }
+  u/=n;v/=n;
+  sum+=((2*u*v+6.5025)*(2*(ab/n-u*v)+58.5225))/((u*u+v*v+6.5025)*(aa/n-u*u+bb/n-v*v+58.5225));
+  blocks++;
+ }
+ return sum/blocks;
+}
+async function encodeHero(src,width){
+ const input=await readFile('dist'+src);
+ const meta=await sharp(input).metadata();
+ if(meta.width!==width||meta.hasAlpha||meta.pages>1)return;
+ const pixels=data=>sharp(data).removeAlpha().greyscale().raw().toBuffer({resolveWithObject:true});
+ const original=await pixels(input);
+ for(const quality of [54,62,70]){
+  const data=await sharp(input).avif({quality,effort:5,chromaSubsampling:'4:2:0'}).toBuffer();
+  if(data.length>=input.length)break;
+  const decoded=await pixels(data);
+  if(decoded.info.width!==width||decoded.info.height!==meta.height||decoded.info.channels!==1)break;
+  const score=structuralSimilarity(original.data,decoded.data,width,meta.height);
+  if(score>=0.975)return {src,width,data,score,webp:input.length,path:'/assets/derived/hero-'+fingerprint(data)+'-'+width+'.avif'};
+ }
+}
+async function firstPhoto(html,pagePath){
+ if(!sharp)return html;
+ const tag=html.match(/<img\b[^>]*class="hero-image is-active"[^>]*>/)?.[0];
+ const list=tag?.match(/\ssrcset="([^"]+)"/)?.[1],sizes=tag?.match(/\ssizes="([^"]+)"/)?.[1];
+ if(!list||!sizes||!tag.includes('fetchpriority="high"'))return html;
+ const variants=[];
+ for(const item of list.split(',')){
+  const match=item.trim().match(/^(\/assets\/(?:[\w-]+\/)*[\w.-]+\.webp) (\d+)w$/);
+  if(!match)return html;
+  const [,src,w]=match;
+  if(!encodedHeroes.has(src))encodedHeroes.set(src,await encodeHero(src,Number(w)));
+  const image=encodedHeroes.get(src);
+  if(!image||image.width!==Number(w)){
+   console.log('Hero WebP retained',pagePath,w+'w: no smaller equivalent');return html;
+  }
+  variants.push(image);
+ }
+ // A complete set keeps the browser's original density and resolution choices.
+ if(!variants.some(v=>v.width>=640&&v.data.length<=v.webp*0.9))return html;
+ await mkdir('dist/assets/derived',{recursive:true});
+ for(const v of variants)await writeFile('dist'+v.path,v.data);
+ const candidates=variants.map(v=>v.path+' '+v.width+'w').join(', ');
+ console.log('Hero AVIF',pagePath,variants.map(v=>v.width+'w '+v.webp+' -> '+v.data.length+' SSIM '+v.score.toFixed(4)).join(' | '));
+ return html.replace(tag,()=>'<picture style="display:contents"><source type="image/avif" srcset="'+candidates+'" sizes="'+sizes+'">'+tag+'</picture>');
+}
+// Hint only the preferred format. Browsers without AVIF skip the typed hint
+// and discover the unchanged WebP fallback on the eager high-priority img.
 function preloadHero(html){
  const hero=html.match(/<img\b[^>]*class="hero-image is-active"[^>]*>/)?.[0];
- const sources=hero?.match(/\ssrcset="([^"]+)"/)?.[1],sizes=hero?.match(/\ssizes="([^"]+)"/)?.[1];
- if(!sources||!sizes||!hero.includes('fetchpriority="high"'))return html;
- const hint='<link rel="preload" as="image" fetchpriority="high" imagesrcset="'+sources+'" imagesizes="'+sizes+'">';
+ if(!hero?.includes('fetchpriority="high"'))return html;
+ const avif=html.match(/<source type="image\/avif"[^>]*>(?=<img class="hero-image is-active")/)?.[0];
+ const active=avif||hero;
+ const sources=active.match(/\ssrcset="([^"]+)"/)?.[1],sizes=active.match(/\ssizes="([^"]+)"/)?.[1];
+ if(!sources||!sizes)return html;
+ const hint='<link rel="preload" as="image" fetchpriority="high"'+(avif?' type="image/avif"':'')+' imagesrcset="'+sources+'" imagesizes="'+sizes+'">';
  return html.replace(/<meta name="viewport"[^>]*>/,tag=>tag+hint);
 }
 // Build one blocking stylesheet per document. All service pages share a cache key.
@@ -291,7 +359,7 @@ async function page(path,body,meta={}){
  await mkdir(dir,{recursive:true});
  const html=await prepareMedia(optimizeHtml(shell(body,{path,...meta}),path));
  const styleFile=path==='/'?'styles.css':meta.noindex?'styles-documents.css':'styles-services.css';
- queuePage(dir+'index.html',preloadHero(baseHtml(html)),styleFile);
+ queuePage(dir+'index.html',preloadHero(baseHtml(await firstPhoto(html,path))),styleFile);
  if(!meta.noindex)routes.push(path);
 }
 const permanentRedirects=[];
@@ -374,6 +442,9 @@ ${rewriteRedirects}
  const performanceRules=`# Serve the generated error page with the original HTTP 404 status.
 ErrorDocument 404 ${base}404.html
 # Compression and caching for the production Apache host.
+<IfModule mod_mime.c>
+ AddType image/avif .avif
+</IfModule>
 <IfModule mod_deflate.c>
  AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript text/javascript application/json application/xml text/xml image/svg+xml
 </IfModule>
@@ -384,7 +455,7 @@ ErrorDocument 404 ${base}404.html
  <FilesMatch "^(?:styles(?:-services|-documents)?\\.css|app\\.js|gift-3d\\.js|calculator-scene\\.js)$">
   Header set Cache-Control "public, max-age=31536000, immutable"
  </FilesMatch>
- <FilesMatch "\\.(?:webp|jpg|jpeg|png|svg|ico|woff2|mp4)$">
+ <FilesMatch "\\.(?:avif|webp|jpg|jpeg|png|svg|ico|woff2|mp4)$">
   Header set Cache-Control "public, max-age=604800"
  </FilesMatch>
 </IfModule>
