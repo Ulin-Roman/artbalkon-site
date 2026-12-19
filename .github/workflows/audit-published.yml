@@ -1,100 +1,118 @@
 name: Audit published site
 
-# Diagnostic branch only. No checkout, deployment, secrets or form submission.
+# Isolated read-only QA branch. Never publish from this branch.
 on:
   workflow_dispatch:
-
+    inputs:
+      live:
+        description: Test deployed JavaScript instead of the candidate
+        type: boolean
+        default: false
 permissions:
   contents: read
-
 jobs:
-  quiz-chat-640:
+  timed-chat:
     if: github.ref == 'refs/heads/qa-quiz-callibri-640-20261219'
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     container: mcr.microsoft.com/playwright:v1.56.1-noble
-    timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 251863c38da81bc428ae8279ff8c04db6a8447c2
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install isolated browser test dependencies
+      - name: Install build and browser test dependencies
         run: |
-          mkdir -p artbalkon-audit
-          cd artbalkon-audit
-          npm init -y
-          npm install --save-exact playwright@1.56.1
-      - name: Exercise the live quiz and the native chat toggle
-        working-directory: artbalkon-audit
+          if ! command -v convert >/dev/null; then
+            apt-get -o Acquire::Retries=3 update -qq
+            apt-get -o Acquire::Retries=3 install -y --no-install-recommends imagemagick
+          fi
+          npm ci
+          npm install --no-save --ignore-scripts --no-audit --no-fund sharp@0.34.3 playwright@1.56.1
+      - name: Build and verify the site without deployment
         run: |
-          cat > audit.mjs <<'AUDIT'
-          import { chromium } from 'playwright';
-          import { appendFile } from 'node:fs/promises';
+          npm run build
+          npm run check
+          node --test scripts/optimize.test.mjs
+      - name: Test native invitation and manual chat without submitting forms
+        env:
+          TEST_LIVE: ${{ inputs.live }}
+        run: |
+          cat > audit-chat.mjs <<'AUDIT'
+          import {chromium} from 'playwright';
+          import {appendFile} from 'node:fs/promises';
           import assert from 'node:assert/strict';
-          const log = async text => { console.log(text); await appendFile(process.env.GITHUB_STEP_SUMMARY,text+'\n\n'); };
+          const live=process.env.TEST_LIVE==='true';
+          const log=async text=>{console.log(text);await appendFile(process.env.GITHUB_STEP_SUMMARY,text+'\n\n')};
           const browser=await chromium.launch();
-          try {
-            const p=await browser.newPage({viewport:{width:640,height:900},deviceScaleFactor:2,locale:'ru-RU'});
-            p.setDefaultTimeout(10000);
-            const chat=p.locator('callibri-online-chat-container.callibri_opened');
-            const icon=p.locator('callibri-online-chat-outside-icon');
-            const promo=p.locator('#retention-modal[open]');
-            const next=p.locator('#quiz .quiz-next-button');
-            const closePromo=async()=>{
-              if(await promo.isVisible()){
-                await p.keyboard.press('Escape');
-                await promo.waitFor({state:'hidden'});
-                await log('Closed the timed callback dialog with Escape.');
-              }
-            };
-            const closeChat=async()=>{
-              if(!await chat.count())return;
-              const close = chat.locator('.close-button');
-              await close.waitFor({state:'visible'});
-              await close.click();
-              await chat.waitFor({state:'detached'});
-              await log('Collapsed the chat using its visible in-panel mobile close button.');
-            };
-            await log('## Live quiz, Chromium 640 x 900, DPR 2');
-            await p.goto('https://artbalkon.site/',{waitUntil:'domcontentloaded',timeout:45000});
-            await p.locator('#quiz').scrollIntoViewIfNeeded();
+          const check=async(width,control)=>{
+           const p=await browser.newPage({viewport:{width,height:900},deviceScaleFactor:2,locale:'ru-RU'});
+           const id=width+'px '+(control?'outside quiz':'in quiz');
+           const say=s=>log(id+' — '+s);
+           let used=0;
+           if(!live)await p.route('https://artbalkon.site/app.js?*',route=>{used++;return route.fulfill({path:'dist/app.js',contentType:'text/javascript'})});
+           p.setDefaultTimeout(12000);
+           const icon=p.locator('callibri-online-chat-outside-icon'),panel=p.locator('callibri-online-chat-container'),opened=p.locator('callibri-online-chat-container.callibri_opened');
+           const next=p.locator('#quiz .quiz-next-button');
+           const promo=p.locator('#retention-modal[open]');
+           const dismissCallback=async()=>{if(await promo.isVisible()){await p.keyboard.press('Escape');await promo.waitFor({state:'hidden'});await say('Dismissed the separate timed callback offer.')}};
+           const phones=async()=>{
+            const numbers=await p.locator('a[href^="tel:"]').evaluateAll(links=>links.map(a=>[a.getAttribute('href').replace(/\D/g,''),a.textContent.replace(/\D/g,'')]));
+            assert.equal(numbers.length,7);assert(numbers.every(([h,v])=>h===v&&h.length===11&&h!=='74951653905'));assert.equal(new Set(numbers.map(a=>a[0])).size,1);
+           };
+           try{
+            await p.goto('https://artbalkon.site/',{waitUntil:'domcontentloaded',timeout:60000});
+            if(!live)assert.equal(used,1);
             await icon.waitFor({state:'visible',timeout:45000});
+            await panel.waitFor({state:'attached'});
+            await say((live?'Production':'Candidate')+' on '+(await p.locator('script[src^="/app.js"]').getAttribute('src')));
+            const observation=panel.evaluate(el=>new Promise(resolve=>{
+             let transitions=0,painted=false;
+             const check=()=>{if(el.classList.contains('callibri_opened'))painted=true};
+             const observer=new MutationObserver(records=>{for(const r of records){if(r.oldValue?.includes('callibri_opened')||el.classList.contains('callibri_opened'))transitions++}requestAnimationFrame(check)});
+             observer.observe(el,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+             setTimeout(()=>{observer.disconnect();check();resolve({transitions,painted,open:el.classList.contains('callibri_opened')})},73500);
+            }));
             let photos=0;
-            for(let step=0;step<4;step++){
-              await closePromo();
-              if(step!==1)await closeChat();
-              const radios=p.locator('#quiz fieldset:not([hidden]) input[type="radio"]');
-              const count=await radios.count();
-              assert(count>0);
-              for(let i=0;i<count;i++){
-                await closePromo();
-                await closeChat();
-                await radios.nth(i).check();
-                const image=p.locator('[data-estimate-preview]:not([hidden]) [data-estimate-image]');
-                const ok=await image.evaluate(async el=>{await el.decode();const r=el.getBoundingClientRect();return !!(el.naturalWidth&&r.width&&r.height)});
-                assert(ok); photos++;
-              }
-              if(step===1){
-                await closePromo();
-                if(!await chat.count()){
-                  await icon.click();
-                  if(!await chat.count())await icon.click();
-                }
-                await chat.waitFor({state:'visible'});
-                await log('Confirmed Callibri chat is open on step 2.');
-              }
-              await closePromo();
-              await closeChat();
-              await next.click();
-              await log('Step '+(step+1)+' passed, '+count+' options and photos checked.');
-            }
+            const step=async()=>{
+             const radios=p.locator('#quiz fieldset:not([hidden]) input[type="radio"]');
+             const count=await radios.count();assert(count>0);
+             for(let i=0;i<count;i++){
+              await radios.nth(i).check();
+              const img=p.locator('[data-estimate-preview]:not([hidden]) [data-estimate-image]');
+              assert(await img.evaluate(async el=>{await el.decode();return !!(el.naturalWidth&&el.getBoundingClientRect().width)}));photos++;
+             }
+             await next.click();
+            };
+            if(!control){await p.locator('#quiz').scrollIntoViewIfNeeded();await step();await p.locator('#quiz').scrollIntoViewIfNeeded();}
+            const result=await observation;
+            await say('After 73.5 s '+JSON.stringify(result));
+            await phones();
+            if(control){await say('7 substituted phone links match.');return result;}
+            assert.equal(result.open,false);assert.equal(result.painted,false);
+            await dismissCallback();
+            await step();
+            await icon.click();
+            if(!await opened.count())await icon.click();
+            await opened.waitFor({state:'visible'});
+            const close=opened.locator('.close-button');
+            if(await close.isVisible())await close.click();else await icon.click();
+            await opened.waitFor({state:'detached'});
+            await say('Manual chat opened and closed.');
+            await step();await step();
             await p.locator('#quiz [data-estimate-stage="contact"]').waitFor({state:'visible'});
-            assert.equal(photos,17);
-            const tel=await p.locator('a[href^="tel:"]').evaluateAll(links=>links.map(a=>[a.getAttribute('href').replace(/\D/g,''),a.textContent.replace(/\D/g,'')]));
-            assert.equal(tel.length,7);
-            assert(tel.every(([href,value])=>href===value&&href!== '74951653905'&&href.length===11));
-            assert.equal(new Set(tel.map(([href])=>href)).size,1);
-            await log('Contact step reached. All 17 photos loaded and all 7 phone links agree with the substituted number. No form submitted.');
-          } finally { await browser.close(); }
+            await phones();assert.equal(photos,17);
+            await say('All 17 photos loaded. Contact step reached. 7 substituted links verified. No submission.');
+            return result;
+           }finally{await p.close()}
+          };
+          try{
+           const results=await Promise.allSettled([check(640,false),check(1280,false),check(1024,true)]);
+           for(const r of results)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1;}
+          }finally{await browser.close()}
           AUDIT
-          node --check audit.mjs
-          node audit.mjs
+          node --check audit-chat.mjs
+          node audit-chat.mjs
