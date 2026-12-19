@@ -4082,10 +4082,16 @@ main > .social-subscribe,
 .finish-calc-switch span{pointer-events:none}.finish-calc-switch input,.finish-calc-option input{z-index:1}
 
 /* Phone indicator follows Moscow time, with a steady gray night state. */
-.phone-status-dot{display:inline-block;width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#9ca3af;opacity:1}
-.phone-status-dot.is-active{background:#22c55e;animation:phone-status-blink 1.4s ease-in-out infinite}
+a[data-phone-status]::before{content:"";display:inline-block;width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#9ca3af;opacity:1}
+a[data-phone-status].is-active::before{background:#22c55e;animation:phone-status-blink 1.4s ease-in-out infinite}
 @keyframes phone-status-blink{0%,100%{opacity:1}50%{opacity:.35}}
-@media(prefers-reduced-motion:reduce){.phone-status-dot.is-active{animation:none}}
+@media(prefers-reduced-motion:reduce){a[data-phone-status].is-active::before{animation:none}}
+
+/* Keep the label outside the number replaced by Callibri. The entire block remains clickable. */
+.quiz-phone{position:relative}
+.quiz-phone strong a{position:static;color:inherit;font:inherit}
+.quiz-phone strong a::after{content:"";position:absolute;inset:0}
+.quiz-phone strong a:focus-visible::after{outline:2px solid var(--teal);outline-offset:3px}
 
 /* Service navigation shared by all page headers. */
 .nav-service-group{position:relative;min-width:0}
