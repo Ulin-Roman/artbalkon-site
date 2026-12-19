@@ -205,7 +205,11 @@ async function checkCalculatorPaints(context){
    const draw=canvas.getContext('2d'),clear=draw.clearRect.bind(draw);
    const log={frames:0,events:[],feedback:[]};
    window.paintStats=log;
-   draw.clearRect=(...args)=>{log.frames++;return clear(...args);};
+   draw.clearRect=(...args)=>{
+    // Ignore smaller clears for the glazing and trim within a single frame.
+    if(args[0]===0&&args[1]===0&&args[2]===340&&args[3]===480)log.frames++;
+    return clear(...args);
+   };
    if(PerformanceObserver.supportedEntryTypes.includes('event')){
     const observer=new PerformanceObserver(list=>{
      for(const e of list.getEntries())if(e.interactionId&&e.name==='click')log.events.push(e.duration);
@@ -250,6 +254,24 @@ async function checkCalculatorPaints(context){
    assert.equal(stats.frames,0,'Offscreen changes must not redraw the invisible scene');
    assert.equal(draws,1,'Reveal must draw only the final selection');
   }else assert.ok(draws>0);
+  // Test coalescing separately. Depending on the responsive layout, the
+  // preview may still be visible while the user changes a wall material.
+  const finalImage=createHash('sha256').update(await image()).digest('hex');
+  await align('#contacts');
+  await settle();
+  assert.equal(await near(),false);
+  await p.evaluate(()=>{window.paintStats.frames=0;});
+  for(const key of ['lining','laminate','pvc']){
+   await p.locator('[name=walls][value='+key+']').evaluate(el=>el.click());
+   await settle();
+  }
+  assert.equal(await total.textContent(),previous);
+  assert.equal(await p.evaluate(()=>window.paintStats.frames),0);
+  await align('.finish-calc-preview');
+  await settle();
+  assert.equal(await p.evaluate(()=>window.paintStats.frames),1);
+  assert.equal(createHash('sha256').update(await image()).digest('hex'),finalImage);
+  console.log('Offscreen preview '+width+'px: 0 hidden draws, 1 on reveal, identical image and price');
   assert.deepEqual(errors,[]);
   await p.close();
  }
