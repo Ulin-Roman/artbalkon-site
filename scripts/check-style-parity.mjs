@@ -41,8 +41,9 @@ try{
   assert.ok(app>0&&app<html.indexOf(callibri)&&html.indexOf(callibri)<html.indexOf('</head>'),file+' preserve deferred script order');
   assert.equal(html.split('https://mc.yandex.ru/metrika/tag.js?id=113425011').length,2);
   assert.equal(html.split("ym(113425011, 'init'").length,2);
+  assert.ok(html.includes('<link rel="preconnect" href="https://cdn.callibri.ru">'),file+' warm widget connection');
   const fixture=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
-   .replace(/<link rel="(?:preconnect|preload)"[^>]*>/g,'')
+   .replace(/<link rel="(?:preconnect|preload|dns-prefetch)"[^>]*>/g,'')
    .replace(/loading="lazy"/g,'loading="eager"')
    .replace('<head>','<head><base href="https://layout.test/">')
    .replace(tag,'<style id="checked-sheet"></style><style>*,*::before,*::after{transition:none!important;animation:none!important}</style>');
@@ -82,4 +83,96 @@ try{
  assert.equal(sheets.size,3);
  assert.ok(count>=20*widths.length);
  console.log('CSS parity: '+count+' comparisons passed. Tracking tags and hashes verified.');
+ await checkInteractions(browser);
 }finally{await browser.close();}
+
+// Exercise the actual bundle with local assets only. Never contact tracking or lead services.
+async function checkInteractions(browser){
+ const context=await browser.newContext({locale:'ru-RU',reducedMotion:'reduce'});
+ const published=new Map();
+ await context.route('**/*',route=>{
+  const u=new URL(route.request().url());
+  if(u.origin!=='https://interaction.test'||route.request().method()!=='GET')return route.abort();
+  if(published.has(u.pathname))return route.fulfill({contentType:'text/html; charset=utf-8',body:published.get(u.pathname)});
+  if(u.pathname==='/site-config.json')return route.fulfill({json:{leadEndpoint:'/disabled'}});
+  if(/^\/(?:[\w-]+\.(?:css|js)|assets\/(?:[\w-]+\/)*[\w.-]+\.(?:woff2|webp|jpe?g|png|svg))$/i.test(u.pathname))return route.fulfill({path:'dist'+u.pathname});
+  return route.abort();
+ });
+ for(const path of ['/','/otdelka-balkonov/']){
+  const source=await read('dist'+path+'index.html');
+  const cases=[...source.matchAll(/data-comparison data-case="([^"]+)"/g)].map(m=>m[1]);
+  assert.ok(cases.length>=6);
+  const html=source.replace(/<script\b(?![^>]*src="\/app\.js\?)[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link rel="(?:preconnect|dns-prefetch)"[^>]*>/g,'');
+  published.set(path,html);
+  for(const width of [375,1280]){
+   const p=await context.newPage();
+   await p.setViewportSize({width,height:844});
+   p.setDefaultTimeout(7500);
+   const errors=[];
+   p.on('pageerror',err=>errors.push(err.message));
+   const last=cases.at(-1);
+   await p.goto('https://interaction.test'+path+'?utm_source=fixture&case='+last);
+   const gallery=p.locator('#comparison-modal');
+   await gallery.waitFor({state:'visible'});
+   const firstSix=await p.locator('[data-comparison]').evaluateAll(els=>els.map(el=>el.dataset.case));
+   assert.deepEqual(firstSix,cases.slice(0,6));
+   const initial=await p.locator('*').count();
+   const info=await p.evaluate(()=>{
+    const tail=document.querySelector('template[data-gallery-tail]')?.content;
+    return {lastTitle:[...(tail||document).querySelectorAll('[data-comparison]')].at(-1).dataset.title,
+     phones:[...document.querySelectorAll('a[href^="tel:"]')].map(a=>a.href),hidden:tail?.querySelectorAll('*').length||0};
+   });
+   assert.ok(info.phones.length>=4&&new Set(info.phones).size===1);
+   assert.equal(await p.locator('#comparison-title').textContent(),info.lastTitle);
+   await gallery.locator('.comparison-next').click();
+   assert.equal(new URL(p.url()).searchParams.get('case'),cases[0]);
+   await p.keyboard.press('ArrowLeft');
+   assert.equal(new URL(p.url()).searchParams.get('case'),last);
+   await gallery.locator('.comparison-close').click();
+   await p.waitForFunction(()=>!new URL(location.href).searchParams.has('case'));
+   assert.equal(new URL(p.url()).searchParams.get('utm_source'),'fixture');
+   const more=p.locator('[data-before-after-more]');
+   for(let i=6;i<cases.length;i+=6){
+    const changes=await p.evaluate(()=>{
+     const observer=new MutationObserver(()=>{});
+     observer.observe(document.querySelector('.before-after-grid'),{childList:true,subtree:true});
+     document.querySelector('[data-before-after-more]').click();
+     const records=observer.takeRecords();observer.disconnect();return records.length;
+    });
+    assert.equal(changes,1,'Append the entire batch in one operation');
+    assert.equal(await p.locator('.before-after-card:not([hidden])').count(),Math.min(i+6,cases.length));
+   }
+   assert.deepEqual(await p.locator('[data-comparison]').evaluateAll(els=>els.map(el=>el.dataset.case)),cases);
+   assert.equal(await more.isVisible(),false);
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+   await p.locator('[data-comparison]').last().click();
+   await p.waitForFunction(()=>['before','after'].every(side=>document.querySelector('#comparison-'+side).naturalWidth>0));
+   assert.equal(new URL(p.url()).searchParams.get('case'),last);
+   await p.keyboard.press('Escape');
+   const cta=p.locator('.before-after-card [data-application]').last();
+   await cta.click();
+   assert.equal(await p.locator('#application-modal [name=project]').inputValue(),await cta.getAttribute('data-project'));
+   await p.keyboard.press('Escape');
+   await p.locator('[data-quiz-open]').first().evaluate(el=>el.click());
+   await p.locator('#quiz-next-modal').click();
+   assert.equal(await p.locator('#quiz-modal [data-step]').nth(1).isVisible(),true);
+   await p.keyboard.press('Escape');
+   await p.locator('[data-callback-open]').first().evaluate(el=>el.click());
+   assert.equal(await p.locator('#callback-modal input[type=tel]').isVisible(),true);
+   await p.keyboard.press('Escape');
+   const summary=async()=>{
+    await p.locator('[data-calc-request]').click();
+    const value=await p.locator('[data-calc-lead] [name=calculation]').inputValue();
+    assert.ok(value.includes(await p.locator('[data-calc-total]').textContent()));
+    await p.keyboard.press('Escape');return value;
+   };
+   const old=await summary();assert.equal(await summary(),old);
+   await p.locator('[data-calc-controls] input[name=walls]:not(:checked)').first().evaluate(el=>el.click());
+   assert.notEqual(await summary(),old);
+   assert.deepEqual(errors,[]);
+   console.log('Interaction pass '+path+' '+width+'px: '+cases.length+' cases, '+initial+' active elements, '+info.hidden+' deferred, '+info.phones.length+' phone links');
+   await p.close();
+  }
+ }
+ await context.close();
+}
