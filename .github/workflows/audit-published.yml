@@ -48,6 +48,8 @@ jobs:
            if(!live)await p.route('https://artbalkon.site/app.js?*',route=>{used++;return route.fulfill({path:'dist/app.js',contentType:'text/javascript'})});
            p.setDefaultTimeout(30000);
            p.on('pageerror',err=>console.warn(id,err.message.slice(0,120)));
+           p.on('response',r=>{if(r.request().resourceType()==='image'&&r.url().startsWith('https://artbalkon.site/')&&r.status()>=400)console.warn(id,r.status(),new URL(r.url()).pathname)});
+           p.on('requestfailed',r=>{if(r.resourceType()==='image'&&r.url().startsWith('https://artbalkon.site/'))console.warn(id,r.failure()?.errorText,new URL(r.url()).pathname)});
            const icon=p.locator('callibri-online-chat-outside-icon'),panel=p.locator('callibri-online-chat-container'),opened=p.locator('callibri-online-chat-container.callibri_opened');
            const next=p.locator('#quiz .quiz-next-button');
            const promo=p.locator('#retention-modal[open]');
@@ -76,7 +78,12 @@ jobs:
              for(let i=0;i<count;i++){
               await radios.nth(i).check();
               const img=p.locator('[data-estimate-preview]:not([hidden]) [data-estimate-image]');
-              assert(await img.evaluate(async el=>{await el.decode();return !!(el.naturalWidth&&el.getBoundingClientRect().width)}));photos++;
+              await img.scrollIntoViewIfNeeded();
+              const src=await img.getAttribute('src');
+              try{
+               await p.waitForFunction(()=>{const el=document.querySelector('[data-estimate-preview]:not([hidden]) [data-estimate-image]');return !!(el?.complete&&el.naturalWidth&&el.getBoundingClientRect().width)},null,{timeout:25000});
+               await img.evaluate(el=>el.decode());photos++;
+              }catch(error){console.error(id,'Image',photos+1,src,await img.evaluate(el=>[el.complete,el.naturalWidth,el.currentSrc]));throw error}
              }
              await next.click();
             };
@@ -87,7 +94,6 @@ jobs:
             if(control){await say('7 substituted phone links match.');return result;}
             assert.equal(result.open,false);assert.equal(result.painted,false);
             await dismissCallback();
-            await step();await step();
             await icon.click();
             if(!await opened.count())await icon.click();
             await opened.waitFor({state:'visible'});
@@ -95,7 +101,7 @@ jobs:
             if(await close.isVisible())await close.click();else await icon.click();
             await opened.waitFor({state:'detached'});
             await say('Manual chat opened and closed.');
-            await step();await step();
+            for(let i=0;i<4;i++){await step();await say('Step '+(i+1)+' passed.');}
             await p.locator('#quiz [data-estimate-stage="contact"]').waitFor({state:'visible'});
             await phones();assert.equal(photos,17);
             await say('All 17 photos loaded. Contact step reached. 7 substituted links verified. No submission.');
