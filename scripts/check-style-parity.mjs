@@ -176,7 +176,70 @@ async function checkInteractions(browser){
    await p.close();
   }
  }
+ await checkCalculatorPaints(context);
  await context.close();
+}
+
+// Exercise actual controls in Chromium, using only the isolated interaction.test
+// routes above. Event Timing samples are lab diagnostics, not a field INP score.
+async function checkCalculatorPaints(context){
+ for(const width of [375,1280]){
+  const p=await context.newPage();
+  p.setDefaultTimeout(9500);
+  await p.setViewportSize({width,height:width===375?667:900});
+  const errors=[];
+  p.on('pageerror',err=>errors.push(err.message));
+  await p.goto('https://interaction.test/');
+  await p.evaluate(()=>{
+   const canvas=document.querySelector('[data-calc-canvas]');
+   const draw=canvas.getContext('2d'),clear=draw.clearRect.bind(draw);
+   const log={frames:0,events:[],feedback:[]};
+   window.paintStats=log;
+   draw.clearRect=(...args)=>{log.frames++;return clear(...args);};
+   if(PerformanceObserver.supportedEntryTypes.includes('event')){
+    const observer=new PerformanceObserver(list=>{
+     for(const e of list.getEntries())if(e.interactionId&&e.name==='click')log.events.push(e.duration);
+    });
+    observer.observe({type:'event',durationThreshold:16});
+   }
+   document.querySelector('[data-calc-controls]').addEventListener('change',e=>{
+    const at=e.timeStamp;
+    requestAnimationFrame(()=>setTimeout(()=>log.feedback.push(Math.round(performance.now()-at)),0));
+   });
+  });
+  const align=selector=>p.locator(selector).first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  const settle=()=>p.evaluate(async()=>{for(let i=0;i<5;i++)await new Promise(r=>requestAnimationFrame(r));});
+  await align('.finish-calc-preview');
+  await p.locator('[data-calc-canvas]').waitFor({state:'visible'});
+  await settle();
+  const image=()=>p.locator('[data-calc-canvas]').evaluate(el=>el.toDataURL());
+  const initial=await image();
+  const selection=key=>'.finish-calc-option:has(input[name=walls][value='+key+'])';
+  await align(selection('pvc'));
+  await settle();
+  const near=()=>p.locator('.finish-calc-preview').evaluate(el=>{const r=el.getBoundingClientRect();return r.top<innerHeight+64&&r.bottom>-64;});
+  const visible=await near();
+  await p.evaluate(()=>{window.paintStats.frames=0;});
+  const total=p.locator('[data-calc-total]');
+  let previous=await total.textContent();
+  for(const key of ['pvc','laminate','lining','laminate','pvc']){
+   await p.locator(selection(key)).click();
+   assert.ok(await p.locator('[name=walls][value='+key+']').isChecked());
+   const price=await total.textContent();
+   assert.notEqual(price,previous);previous=price;
+   await settle();
+  }
+  const stats=await p.evaluate(()=>window.paintStats);
+  console.log('Calculator feedback '+width+'px visible='+visible+' renders='+stats.frames+' click-ms='+JSON.stringify(stats.events)+' after-frame-ms='+JSON.stringify(stats.feedback));
+  await align('.finish-calc-preview');
+  await settle();
+  assert.notEqual(createHash('sha256').update(await image()).digest('hex'),createHash('sha256').update(initial).digest('hex'));
+  const draws=await p.evaluate(()=>window.paintStats.frames);
+  console.log('Calculator preview '+width+'px draws after reveal='+draws+' final price='+previous);
+  assert.ok(draws>0);
+  assert.deepEqual(errors,[]);
+  await p.close();
+ }
 }
 
 // Compare a cold AVIF navigation with the original WebP markup in isolation.
