@@ -46,14 +46,15 @@ try{
    .replace(/loading="lazy"/g,'loading="eager"')
    .replace('<head>','<head><base href="https://layout.test/">')
    .replace(tag,'<style id="checked-sheet"></style><style>*,*::before,*::after{transition:none!important;animation:none!important}</style>');
-  // Swapping styles on a live document reuses layout state from the other
-  // sheet. Give both versions their own clean layout and identical resize path.
-  await Promise.all(pages.map(async(page,index)=>{
-   await page.setViewportSize({width:320,height:844});
+  // Lay out both fixtures at the target width from the first parse. Resizing
+  // an existing document may temporarily display the previous srcset variant.
+  const render=async(page,index,width)=>{
+   await page.setContent('<!doctype html><html></html>');
+   await page.setViewportSize({width,height:width>=1000?800:844});
    const sheetText=index===0?complete:optimized;
    await page.setContent(fixture.replace('<style id="checked-sheet"></style>',()=>'<style>'+sheetText+'</style>'),{waitUntil:'load'});
    await page.waitForFunction(()=>[...document.querySelectorAll('.certificate-paper img')].every(el=>el.complete&&el.naturalWidth>0));
-  }));
+  };
   const snapshot=page=>page.evaluate(async()=>{
    void document.body.offsetWidth;
    await document.fonts.ready;
@@ -64,12 +65,12 @@ try{
    const rows=[];
    for(const el of elements){
     const r=el.getBoundingClientRect(),s=getComputedStyle(el);
-    rows.push([el.tagName,el.getAttribute('class'),r.x,r.y,r.width,r.height,...props.map(prop=>s[prop])].join('|'));
+    rows.push([el.tagName,el.getAttribute('class'),r.x,r.y,r.width,r.height,el.currentSrc,el.naturalWidth,el.naturalHeight,...props.map(prop=>s[prop])].join('|'));
    }
    return rows;
   });
   for(const width of widths){
-   await Promise.all(pages.map(page=>page.setViewportSize({width,height:width>=1000?800:844})));
+   await Promise.all(pages.map((page,index)=>render(page,index,width)));
    const [reference,actual]=await Promise.all(pages.map(snapshot));
    assert.equal(actual.length,reference.length);
    const different=reference.findIndex((value,i)=>value!==actual[i]);
