@@ -182,9 +182,13 @@ async function checkInteractions(browser){
 // A fresh context per viewport keeps the browser from reusing a larger image.
 async function checkFirstPhoto(browser){
  let passes=0;
- for(const path of ['/','/otdelka-balkonov/']){
+ const primary=['/','/otdelka-balkonov/'];
+ const extra=files.filter(f=>f.endsWith('/index.html')).map(f=>'/'+f.slice(0,-10)).filter(p=>!primary.includes(p));
+ for(const path of [...primary,...extra]){
   const html=(await read('dist'+path+'index.html')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link rel="(?:preconnect|dns-prefetch)"[^>]*>/g,'');
   const match=html.match(/<picture style="display:contents"><source type="image\/avif" srcset="([^"]+)" sizes="([^"]+)">(<img class="hero-image is-active"[^>]*>)<\/picture>/);
+  const detailed=primary.includes(path);
+  if(!detailed&&!html.includes('<source type="image/avif"'))continue;
   assert.ok(match,'Missing AVIF hero on '+path);
   const [,srcset,sizes,img]=match;
   const webSet=img.match(/ srcset="([^"]+)"/)[1];
@@ -196,7 +200,8 @@ async function checkFirstPhoto(browser){
   assert.equal(hints.length,1);
   for(const field of ['type="image/avif"','fetchpriority="high"','imagesrcset="'+srcset+'"','imagesizes="'+sizes+'"'])assert.ok(hints[0].includes(field));
   const fallback=html.replace(match[0],()=>img).replace(hints[0],()=>hints[0].replace(' type="image/avif"','').replace(srcset,webSet));
-  for(const [width,dpr] of [[320,1],[375,2],[412,1.75],[430,3],[640,2],[768,1],[1280,1],[1440,2]]){
+  const cases=detailed?[[320,1],[375,2],[412,1.75],[430,3],[640,2],[641,1],[768,1],[1101,1],[1280,1],[1440,2]]:[[375,2],[1280,1]];
+  for(const [width,dpr] of cases){
    const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:dpr,locale:'ru-RU',reducedMotion:'reduce'});
    const render=async(markup,urls)=>{
     const p=await context.newPage(),requested=[];
