@@ -1,3 +1,5 @@
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {build as bundleScript} from 'esbuild';
 import {mkdir,readFile,writeFile,cp,rm,readdir} from 'node:fs/promises';
 import {resolve,relative,join,sep} from 'node:path';
@@ -147,7 +149,74 @@ await rm('dist/phone-mask.mjs');
 await rm('dist/promotion-month.mjs');
 await writeFile('dist/.nojekyll','');
 const routes=[];
-async function page(path,body,meta={}){const dir='dist'+path;await mkdir(dir,{recursive:true});await writeFile(dir+'index.html',baseHtml(optimizeHtml(shell(body,{path,...meta}),path)));if(!meta.noindex)routes.push(path);}
+// Produce only the extra widths used by the first six comparisons and the calculator.
+// Local builds without ImageMagick keep the original responsive candidates.
+const previews=new Map();
+const convertWebp=promisify(execFile);
+let canResize=process.platform!=='win32';
+async function previewFor(src,width){
+ if(!canResize||!/^\/assets\/(?:responsive|optimized\/calculator)\/[a-z0-9-]+\.webp$/i.test(src))return;
+ const key=src+':'+width;
+ if(previews.has(key))return previews.get(key);
+ let result;
+ try{
+  const {stdout}=await convertWebp('convert',['dist'+src,'-resize',width+'x','-strip','-quality','85','webp:-'],{encoding:'buffer',timeout:12000,maxBuffer:2097152});
+  if(stdout.toString('ascii',8,12)!=='WEBP')throw Error('Invalid WebP preview');
+  if(stdout.length<(await readFile('dist'+src)).length){
+   result='/assets/derived/preview-'+fingerprint(stdout)+'-'+width+'.webp';
+   await mkdir('dist/assets/derived',{recursive:true});
+   await writeFile('dist'+result,stdout);
+  }
+ }catch(error){
+  if(error.code==='ENOENT')canResize=false;
+  console.warn('Using original image for '+src+': '+error.message);
+ }
+ previews.set(key,result);
+ return result;
+}
+async function prepareMedia(html){
+ // The remaining photos are hidden until the visitor expands the gallery.
+ const gallery=html.match(/<section\b[^>]*id="before-after"[^>]*>[\s\S]*?<\/section>/)?.[0];
+ const first=gallery?.split(/<article\b[^>]*\bhidden\b/)[0]||'';
+ for(const [tag] of first.matchAll(/<img\b[^>]*>/g)){
+  const source=tag.match(/\ssrc="([^"]+)"/)?.[1];
+  if(!source||!tag.includes(' 320w,')||!tag.includes(' 640w')||/ [345]\d\dw/.test(tag.replace(' 320w,','')))continue;
+  const small=await previewFor(source,400);
+  if(small)html=html.replace(tag,()=>tag.replace(' 320w,',' 320w, '+small+' 400w,'));
+ }
+ const calc=html.match(/<img\b[^>]*\bdata-calc-fallback\b[^>]*>/)?.[0];
+ const source='/assets/optimized/calculator/balcony-apartment-v5-c27569d43ab4.webp';
+ if(calc?.includes('src="'+source+'"')&&!calc.includes('srcset=')){
+  const small=await previewFor(source,600);
+  const responsive=small?' srcset="'+small+' 600w, '+source+' 1055w" sizes="auto, (max-width:640px) 100vw, 520px"':'';
+  html=html.replace(calc,()=>calc.replace('<img ','<img fetchpriority="low" decoding="async"'+responsive+' '));
+ }
+ // hydrateVideo already restores data-poster within 500px of the viewport.
+ let fallback;
+ html=html.replace(/<video\b[^>]*\bdata-ambient-video\b[^>]*>/g,tag=>{
+  const poster=tag.match(/\sposter="(\/assets\/video\/[\w.-]+)"/)?.[1];
+  if(!poster)return tag;
+  fallback='<noscript><style>.home-advantages-video{background:center/cover no-repeat url("'+base+poster.slice(1)+'")}</style></noscript>';
+  return tag.replace(' poster="',' data-poster="');
+ });
+ return fallback?html.replace('</head>',()=>fallback+'</head>'):html;
+}
+// Copy final URL candidates after the Pages prefix is applied. No fallback href:
+// browsers without responsive preload support must not request a second file.
+function preloadHero(html){
+ const hero=html.match(/<img\b[^>]*class="hero-image is-active"[^>]*>/)?.[0];
+ const sources=hero?.match(/\ssrcset="([^"]+)"/)?.[1],sizes=hero?.match(/\ssizes="([^"]+)"/)?.[1];
+ if(!sources||!sizes||!hero.includes('fetchpriority="high"'))return html;
+ const hint='<link rel="preload" as="image" fetchpriority="high" imagesrcset="'+sources+'" imagesizes="'+sizes+'">';
+ return html.replace(/<meta name="viewport"[^>]*>/,tag=>tag+hint);
+}
+async function page(path,body,meta={}){
+ const dir='dist'+path;
+ await mkdir(dir,{recursive:true});
+ const html=await prepareMedia(optimizeHtml(shell(body,{path,...meta}),path));
+ await writeFile(dir+'index.html',preloadHero(baseHtml(html)));
+ if(!meta.noindex)routes.push(path);
+}
 const permanentRedirects=[];
 async function redirect(path,target,label){
  const dir='dist'+path,destination=base==='/'?target:base+target.slice(1),canonical=company.origin.replace(/\/$/,'')+target.split('#')[0];
