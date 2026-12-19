@@ -17,7 +17,8 @@ import {promotionMonth} from './promotion-month.mjs';
     frame=0;
     if(!mobile.matches){utp.style.removeProperty('--hero-utp-offset');return;}
     const offset=Math.round((ratings.getBoundingClientRect().bottom+24-grid.getBoundingClientRect().bottom)*100)/100;
-    utp.style.setProperty('--hero-utp-offset',`${offset}px`);
+    const value=offset+'px';
+    if(utp.style.getPropertyValue('--hero-utp-offset')!==value)utp.style.setProperty('--hero-utp-offset',value);
    };
    const scheduleUtp=()=>{if(!frame)frame=requestAnimationFrame(alignUtp);};
    if('ResizeObserver' in window){
@@ -370,7 +371,16 @@ import {promotionMonth} from './promotion-month.mjs';
  if(context?.registerTool&&serviceOptions.length&&primaryQuizController){const lifecycle=new AbortController();const serviceValues=serviceOptions.map(el=>el.value);try{Promise.resolve(context.registerTool({name:'start_balcony_calculation',description:'Открывает расчёт и выбирает необходимую работу. Не отправляет заявку.',inputSchema:{type:'object',properties:{service:{type:'string',enum:serviceValues}},required:['service'],additionalProperties:false},annotations:{readOnlyHint:false},execute(input){const option=serviceOptions.find(el=>el.value===input?.service);if(!option)throw Error('Неизвестная услуга');option.checked=true;primaryQuizController.begin();openQuiz(false);const optionStep=primaryQuizController.steps.findIndex(item=>item.contains(option));primaryQuizController.showStep(Math.min(primaryQuizController.lastStep,optionStep+1));return {service:option.value,step:primaryQuizController.currentStep()+1,totalSteps:primaryQuizController.steps.length,submitted:false};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});}
 
  const giftDialog=$('#gift-modal'),giftLead=$('#gift-lead-modal');
- if(document.querySelector('.gift-badge-icon'))import(new URL('gift-3d.js',siteBase).href).then(module=>module.mountGifts()).catch(()=>{});
+ // The static gift and its click handler are usable while the hero loads.
+ if($('.gift-badge-icon')){
+  const hero=$('.hero-image.is-active');
+  const mountGiftWhenIdle=()=>scheduleIdle(()=>import(new URL('gift-3d.js',siteBase).href).then(module=>module.mountGifts()).catch(()=>{}));
+  if(!hero||hero.complete)mountGiftWhenIdle();
+  else{
+   const settled=()=>{hero.removeEventListener('load',settled);hero.removeEventListener('error',settled);mountGiftWhenIdle();};
+   hero.addEventListener('load',settled);hero.addEventListener('error',settled);
+  }
+ }
  let giftOpening=false;
  document.addEventListener('click',e=>{
   const giftTrigger=e.target.closest('[data-gift-open]');if(giftTrigger&&!giftOpening){giftOpening=true;const top=scrollY;Promise.resolve(giftTrigger.querySelector('.gift-badge-icon')?.gift3d?.open()).then(()=>{modalTriggerScrollY=top;openDialogAtCurrentScroll(giftDialog,giftDialog.querySelector('[data-gift-close]'));track('gift_open');}).finally(()=>{giftOpening=false;});}
@@ -494,7 +504,10 @@ import {promotionMonth} from './promotion-month.mjs';
  const finishCalculator=document.querySelector('[data-finishing-calculator]');
  if(finishCalculator){
   const controls=finishCalculator.querySelector('[data-calc-controls]'),dialog=finishCalculator.querySelector('dialog');
-  const currency=n=>Math.round(n).toLocaleString('ru-RU')+' ₽',quantity=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
+  const numberFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+  const currency=n=>numberFormat.format(Math.round(n))+' ₽',quantity=n=>numberFormat.format(n);
+  const calcError=finishCalculator.querySelector('[data-calc-error]'),calcRequest=finishCalculator.querySelector('[data-calc-request]');
+  const calcTotal=finishCalculator.querySelector('[data-calc-total]'),calcFrom=finishCalculator.querySelector('[data-calc-from]');
   // The preview may sit far below the first controls on narrow screens.
   const preview=finishCalculator.querySelector('.finish-calc-preview')||finishCalculator;
   let calculatorObserver=null;
@@ -516,7 +529,7 @@ import {promotionMonth} from './promotion-month.mjs';
   const renderCalculatorScene=calculatorScene.render;
   const startCalculatorScene=()=>calculatorScene.start();
   calculatorSceneEvents.forEach(event=>finishCalculator.addEventListener(event,startCalculatorScene));
-  let calculation='',calculationView=null;
+  let currentEstimate=null;
   const read=()=>{const state=Object.fromEntries(new FormData(controls));state.insulation=state['insulation-enabled']?'yes':'no';return state;};
   const materialName=key=>controls.querySelector(`input[name="${key}"]:checked`)?.closest('label').querySelector('.finish-calc-swatch+span')?.textContent||'';
   const groups=[...controls.querySelectorAll('[data-calc-group]')].map(group=>({
@@ -535,24 +548,26 @@ import {promotionMonth} from './promotion-month.mjs';
    const estimate=calculateFinishingEstimate(state);
    const valid=controls.checkValidity()&&estimate.valid;
    previousState=valid?key:null;
-   finishCalculator.querySelector('[data-calc-error]').textContent=valid?'':'Укажите размеры в пределах, указанных в полях.';
-   finishCalculator.querySelector('[data-calc-request]').disabled=!valid;
-   if(!valid){calculation='';calculationView=null;finishCalculator.querySelector('[data-calc-total]').textContent='—';finishCalculator.querySelector('[data-calc-from]').hidden=true;return;}
+   const message=valid?'':'Укажите размеры в пределах, указанных в полях.';
+   if(calcError.textContent!==message)calcError.textContent=message;
+   if(calcRequest.disabled===valid)calcRequest.disabled=!valid;
+   const display=valid?currency(estimate.total):'—';
+   if(calcTotal.textContent!==display)calcTotal.textContent=display;
+   const hideFrom=!valid||!estimate.items.length;
+   if(calcFrom.hidden!==hideFrom)calcFrom.hidden=hideFrom;
+   currentEstimate=valid?{state,estimate}:null;
+   if(valid)renderCalculatorScene(state);
+  }
+  controls.addEventListener('input',updateEstimate);controls.addEventListener('change',updateEstimate);controls.addEventListener('submit',e=>e.preventDefault());
+  // Only an open summary needs labels, quantities, line prices and the full lead text.
+  function renderCalculationSummary({state,estimate}){
    const names={walls:'Стены',ceiling:'Потолок',floor:'Пол',exterior:'Наружная отделка',glazing:'Остекление',insulation:'Утепление',lighting:'Освещение'};
    const items=estimate.items.map(item=>[names[item.key]+(item.key==='lighting'?'':' · '+quantity(item.quantity)+' '+item.unit),item.amount]);
    const total=estimate.total;
-   finishCalculator.querySelector('[data-calc-total]').textContent=currency(total);
-   finishCalculator.querySelector('[data-calc-from]').hidden=!items.length;
-   renderCalculatorScene(state);
    const attributes=['walls','ceiling','floor','exterior','glazing','lighting'].filter(key=>state[key+'-enabled']).map(key=>[names[key],materialName(key)]);
    const selected=attributes.map(([name,value])=>name+': '+value);
-   calculationView={size:`${state.length} × ${state.width} см`,total:(items.length?'от ':'')+currency(total),attributes:[...attributes,['Утепление',state.insulation==='yes'?materialName('insulation'):'Не выбрано']],items};
-   calculation=['Балкон / лоджия',`Размеры: ${state.length} × ${state.width} см`, 'Для предварительного расчёта приняты: высота 260 см, переднее остекление высотой 160 см',...selected,'Утепление: '+(state.insulation==='yes'?'да':'нет'),'Предварительно '+(items.length?'от ':'')+currency(total),...items.map(([label,amount])=>label+': от '+currency(amount)), 'Площадь стен без вычета квартирных проёмов; итог уточняется после замера.'].join('\n');
-  }
-  controls.addEventListener('input',updateEstimate);controls.addEventListener('change',updateEstimate);controls.addEventListener('submit',e=>e.preventDefault());
-  function renderCalculationSummary(){
-   if(!calculationView)return;
-   const view=calculationView;
+   const view={size:`${state.length} × ${state.width} см`,total:(items.length?'от ':'')+currency(total),attributes:[...attributes,['Утепление',state.insulation==='yes'?materialName('insulation'):'Не выбрано']],items};
+   const calculation=['Балкон / лоджия',`Размеры: ${state.length} × ${state.width} см`, 'Для предварительного расчёта приняты: высота 260 см, переднее остекление высотой 160 см',...selected,'Утепление: '+(state.insulation==='yes'?'да':'нет'),'Предварительно '+(items.length?'от ':'')+currency(total),...items.map(([label,amount])=>label+': от '+currency(amount)), 'Площадь стен без вычета квартирных проёмов; итог уточняется после замера.'].join('\n');
    dialog.querySelector('[data-calc-summary-size]').textContent=view.size;
    dialog.querySelector('[data-calc-summary-total]').textContent=view.total;
    const materials=dialog.querySelector('[data-calc-summary-materials]');
@@ -567,8 +582,16 @@ import {promotionMonth} from './promotion-month.mjs';
     row.className='finish-calc-breakdown-row';label.textContent=name;price.textContent='от '+currency(amount);row.append(label,price);return row;
    }));
    dialog.querySelector('[data-calc-details]').open=false;
+   return calculation;
   }
-  finishCalculator.querySelector('[data-calc-request]').addEventListener('click',()=>{updateEstimate();if(!calculation)return;const form=dialog.querySelector('[data-calc-lead]');if(form.querySelector('[name="calculation"]'))form.querySelector('[name="calculation"]').value=calculation;renderCalculationSummary();openDialogAtCurrentScroll(dialog,form.querySelector('input[name="name"]')||form.querySelector('.thank-you'));track('calculator_lead_open');});
+  calcRequest.addEventListener('click',()=>{
+   updateEstimate();if(!currentEstimate)return;
+   const calculation=renderCalculationSummary(currentEstimate);
+   const form=dialog.querySelector('[data-calc-lead]'),field=form.querySelector('[name="calculation"]');
+   if(field)field.value=calculation;
+   openDialogAtCurrentScroll(dialog,form.querySelector('input[name="name"]')||form.querySelector('.thank-you'));
+   track('calculator_lead_open');
+  });
   dialog.querySelector('[data-calc-close]').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
   updateEstimate();
   if('IntersectionObserver' in window){
