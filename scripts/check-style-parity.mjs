@@ -1,4 +1,4 @@
-// Compare the published CSS profiles against the complete CSS on the same DOM.
+// Compare the published CSS profiles against the complete CSS on identical, independently rendered pages.
 // This is an offline PR check. No counter, lead handler or external widget runs.
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
@@ -15,9 +15,10 @@ const sheets=new Map();
 const browser=await chromium.launch();
 let count=0;
 try{
- const page=await browser.newPage({locale:'ru-RU',reducedMotion:'reduce'});
+ const context=await browser.newContext({locale:'ru-RU',reducedMotion:'reduce',viewport:{width:320,height:844}});
+ const pages=await Promise.all([context.newPage(),context.newPage()]);
  // Serve fonts and images from the build. Block all external connections.
- await page.route('**/*',route=>{
+ await context.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.origin==='https://layout.test'&&/^\/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:woff2|webp|jpe?g|png|svg)$/i.test(url.pathname)){
    return route.fulfill({path:'dist'+url.pathname,headers:{'Access-Control-Allow-Origin':'*'}});
@@ -45,10 +46,15 @@ try{
    .replace(/loading="lazy"/g,'loading="eager"')
    .replace('<head>','<head><base href="https://layout.test/">')
    .replace(tag,'<style id="checked-sheet"></style><style>*,*::before,*::after{transition:none!important;animation:none!important}</style>');
-  await page.setContent(fixture,{waitUntil:'load'});
-  await page.waitForFunction(()=>[...document.querySelectorAll('.certificate-paper img')].every(el=>el.complete&&el.naturalWidth>0));
-  const snapshot=sheetText=>page.evaluate(async text=>{
-   document.getElementById('checked-sheet').textContent=text;
+  // Swapping styles on a live document reuses layout state from the other
+  // sheet. Give both versions their own clean layout and identical resize path.
+  await Promise.all(pages.map(async(page,index)=>{
+   await page.setViewportSize({width:320,height:844});
+   const sheetText=index===0?complete:optimized;
+   await page.setContent(fixture.replace('<style id="checked-sheet"></style>',()=>'<style>'+sheetText+'</style>'),{waitUntil:'load'});
+   await page.waitForFunction(()=>[...document.querySelectorAll('.certificate-paper img')].every(el=>el.complete&&el.naturalWidth>0));
+  }));
+  const snapshot=page=>page.evaluate(async()=>{
    void document.body.offsetWidth;
    await document.fonts.ready;
    await Promise.all([...document.images].filter(el=>el.currentSrc&&el.clientWidth&&!el.complete).map(el=>el.decode().catch(()=>{})));
@@ -61,11 +67,10 @@ try{
     rows.push([el.tagName,el.getAttribute('class'),r.x,r.y,r.width,r.height,...props.map(prop=>s[prop])].join('|'));
    }
    return rows;
-  },sheetText);
+  });
   for(const width of widths){
-   await page.setViewportSize({width,height:width>=1000?800:844});
-   const reference=await snapshot(complete);
-   const actual=await snapshot(optimized);
+   await Promise.all(pages.map(page=>page.setViewportSize({width,height:width>=1000?800:844})));
+   const [reference,actual]=await Promise.all(pages.map(snapshot));
    assert.equal(actual.length,reference.length);
    const different=reference.findIndex((value,i)=>value!==actual[i]);
    if(different!==-1)throw Error(file+' at '+width+'px: '+reference[different]+' vs '+actual[different]);
