@@ -15,16 +15,14 @@ const sheets=new Map();
 const browser=await chromium.launch();
 let count=0;
 try{
- const context=await browser.newContext({locale:'ru-RU',reducedMotion:'reduce',viewport:{width:320,height:844}});
- const pages=await Promise.all([context.newPage(),context.newPage()]);
  // Serve fonts and images from the build. Block all external connections.
- await context.route('**/*',route=>{
+ const localAssets=route=>{
   const url=new URL(route.request().url());
   if(url.origin==='https://layout.test'&&/^\/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:woff2|webp|avif|jpe?g|png|svg)$/i.test(url.pathname)){
    return route.fulfill({path:'dist'+url.pathname,headers:{'Access-Control-Allow-Origin':'*'}});
   }
   return route.abort();
- });
+ };
  for(const file of files){
   const html=await read('dist/'+file);
   if(html.includes('http-equiv="refresh"'))continue;
@@ -49,9 +47,7 @@ try{
    .replace(tag,'<style id="checked-sheet"></style><style>*,*::before,*::after{transition:none!important;animation:none!important}</style>');
   // Lay out both fixtures at the target width from the first parse. Resizing
   // an existing document may temporarily display the previous srcset variant.
-  const render=async(page,index,width)=>{
-   await page.setContent('<!doctype html><html></html>');
-   await page.setViewportSize({width,height:width>=1000?800:844});
+  const render=async(page,index)=>{
    const sheetText=index===0?complete:optimized;
    await page.setContent(fixture.replace('<style id="checked-sheet"></style>',()=>'<style>'+sheetText+'</style>'),{waitUntil:'load'});
    await page.waitForFunction(()=>[...document.querySelectorAll('.certificate-paper img')].every(el=>el.complete&&el.naturalWidth>0));
@@ -71,11 +67,16 @@ try{
    return rows;
   });
   for(const width of widths){
-   await Promise.all(pages.map((page,index)=>render(page,index,width)));
+   // Do not carry a previous viewport's larger responsive images into a new comparison.
+   const context=await browser.newContext({locale:'ru-RU',reducedMotion:'reduce',viewport:{width,height:width>=1000?800:844}});
+   await context.route('**/*',localAssets);
+   const pages=await Promise.all([context.newPage(),context.newPage()]);
+   await Promise.all(pages.map(render));
    const [reference,actual]=await Promise.all(pages.map(snapshot));
    assert.equal(actual.length,reference.length);
    const different=reference.findIndex((value,i)=>value!==actual[i]);
    if(different!==-1)throw Error(file+' at '+width+'px: '+reference[different]+' vs '+actual[different]);
+   await context.close();
    count++;
   }
   console.log(file+' matches full CSS at '+widths.join(', ')+'px');
