@@ -137,12 +137,23 @@ import {promotionMonth} from './promotion-month.mjs';
  const siteHeader=document.querySelector('.site-header');
  const syncHeader=()=>siteHeader?.classList.toggle('is-scrolled',scrollY>18);
  const scrollTopButton=$('#scroll-top'),scrollTopCalculator=$('[data-finishing-calculator]');
+ // Observe the calculator boundary instead of measuring its layout on every mobile scroll.
+ let calculatorVisible=false;
+ const observeCalculator=scrollTopButton&&scrollTopCalculator&&'IntersectionObserver' in window;
  const syncScrollTop=()=>{
   if(!scrollTopButton)return;
-  const rect=innerWidth<=700?scrollTopCalculator?.getBoundingClientRect():null;
-  const overCalculator=!!rect&&rect.top<innerHeight&&rect.bottom>0;
-  scrollTopButton.hidden=scrollY<Math.max(480,innerHeight*.65)||overCalculator;
+  const narrow=innerWidth<=700;
+  if(narrow&&!observeCalculator){
+   const rect=scrollTopCalculator?.getBoundingClientRect();
+   calculatorVisible=!!rect&&rect.top<innerHeight&&rect.bottom>0;
+  }
+  const hide=scrollY<Math.max(480,innerHeight*.65)||(narrow&&calculatorVisible);
+  if(scrollTopButton.hidden!==hide)scrollTopButton.hidden=hide;
  };
+ if(observeCalculator)new IntersectionObserver(entries=>{
+  calculatorVisible=entries[entries.length-1].isIntersecting;
+  syncScrollTop();
+ }).observe(scrollTopCalculator);
  let scrollFrame=0;
  const syncScrollUi=()=>{scrollFrame=0;syncHeader();syncScrollTop();};
  syncScrollUi();addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=requestAnimationFrame(syncScrollUi);},{passive:true});addEventListener('resize',syncScrollUi);
@@ -276,9 +287,26 @@ import {promotionMonth} from './promotion-month.mjs';
    const fallback=form.querySelector('input[name="'+photoField+'"][data-estimate-photo]');
    const key=selected?.dataset.estimatePhoto||(photoField==='object'?gallery?.dataset.estimateDefault:fallback?.dataset.estimatePhoto);
    if(!key||!previews.some(preview=>preview.dataset.estimatePreview===key))return;
-   previews.forEach(preview=>preview.hidden=preview.dataset.estimatePreview!==key);
+   for(const preview of previews){
+    const hide=preview.dataset.estimatePreview!==key;
+    if(preview.hidden!==hide)preview.hidden=hide;
+   }
   };
-  const syncNextState=()=>{const current=steps[step];if(!current||!next)return;const radios=[...current.querySelectorAll('input[type="radio"][required]')],radioNames=[...new Set(radios.map(input=>input.name))],otherRequired=[...current.querySelectorAll('input[required]:not([type="radio"]),select[required],textarea[required]')].filter(input=>!input.closest('.honeypot')),ready=radioNames.every(name=>radios.some(input=>input.name===name&&input.checked))&&otherRequired.every(input=>input.checkValidity());next.classList.toggle('is-ready',ready);next.disabled=!ready;next.setAttribute('aria-disabled',String(!ready));};
+  // Steps have fixed fields. Reuse those elements, reading their current values each time.
+  const requirements=steps.map(current=>{
+   const radios=[...current.querySelectorAll('input[type="radio"][required]')];
+   const groups=[...new Set(radios.map(input=>input.name))].map(name=>radios.filter(input=>input.name===name));
+   const fields=[...current.querySelectorAll('input[required]:not([type="radio"]),select[required],textarea[required]')].filter(input=>!input.closest('.honeypot'));
+   return {groups,fields};
+  });
+  const syncNextState=()=>{
+   if(!requirements[step]||!next)return;
+   const {groups,fields}=requirements[step];
+   const ready=groups.every(group=>group.some(input=>input.checked))&&fields.every(input=>input.checkValidity());
+   next.classList.toggle('is-ready',ready);
+   if(next.disabled!==!ready)next.disabled=!ready;
+   if(next.getAttribute('aria-disabled')!==String(!ready))next.setAttribute('aria-disabled',String(!ready));
+  };
   const showStep=(index,focus=true)=>{step=Math.max(0,Math.min(lastStep,index));steps.forEach((el,i)=>el.hidden=i!==step);stepCount.textContent=`Шаг ${step+1} из ${steps.length}`;progress.max=steps.length;progress.value=step+1;back.disabled=step===0;next.hidden=step===lastStep;submit.hidden=step!==lastStep;form.querySelector('.form-error').textContent='';syncPreview();syncNextState();if(focus)steps[step]?.querySelector('legend,input[name="name"]')?.focus({preventScroll:true});};
   const advance=()=>{begin();if(validate(form,steps[step]))showStep(Math.min(lastStep,step+1));};
   const controller={form,steps,lastStep,begin,showStep,advance,currentStep:()=>step,atLastStep:()=>step===lastStep};quizControllers.set(form,controller);
@@ -595,8 +623,12 @@ import {promotionMonth} from './promotion-month.mjs';
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver' in window){
   document.documentElement.classList.add('reveal-ready');
   const items=document.querySelectorAll('.reveal,.section-heading,.project-card,.steps li');
-  items.forEach(el=>el.classList.add('reveal'));
   const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('is-visible');observer.unobserve(entry.target);}}),{rootMargin:'0px 0px -8% 0px',threshold:.08});
-  items.forEach(el=>observer.observe(el));
+  for(const el of items){
+   // Show More already reveals these cards explicitly in batches of six.
+   if(el.matches('.before-after-card[hidden]'))continue;
+   if(!el.classList.contains('reveal'))el.classList.add('reveal');
+   observer.observe(el);
+  }
  }
 })();
