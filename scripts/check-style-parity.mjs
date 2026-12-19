@@ -76,6 +76,19 @@ try{
    assert.equal(actual.length,reference.length);
    const different=reference.findIndex((value,i)=>value!==actual[i]);
    if(different!==-1)throw Error(file+' at '+width+'px: '+reference[different]+' vs '+actual[different]);
+   if(width===1280){
+    const hit=await pages[1].evaluate(()=>{
+     for(const label of document.querySelectorAll('.quiz-phone')){
+      if(!label.getClientRects().length)continue;
+      label.scrollIntoView({block:'center'});
+      const r=label.getBoundingClientRect();
+      const target=document.elementFromPoint(r.left+6,r.top+6);
+      if(!target||target.closest('a')!==label.querySelector('strong > a[href^="tel:"]'))return false;
+     }
+     return true;
+    });
+    assert.ok(hit,file+' quiz phone caption must dial the same link as the number');
+   }
    await context.close();
    count++;
   }
@@ -129,11 +142,24 @@ async function checkInteractions(browser){
    const checkPhones=()=>p.evaluate(()=>{
     const links=[...document.querySelectorAll('a[href^="tel:"]')];
     const invalid=links.filter(a=>a.textContent.replace(/\D/g,'')!==a.href.replace(/\D/g,'')||a.dataset.event!=='phone_click');
-    const labels=links.filter(a=>a.matches('.quiz-phone')&&(!a.querySelector('strong')||!a.textContent.includes('Или просто позвоните')));
-    return {count:links.length,invalid:invalid.length,labels:labels.length,status:links.filter(a=>a.querySelector('[data-phone-status]')).length};
+    const labels=[...document.querySelectorAll('.quiz-phone')];
+    const invalidLabels=labels.filter(label=>!label.querySelector('strong > a[href^="tel:"]')||!label.textContent.includes('Или просто позвоните'));
+    const status=links.filter(a=>a.hasAttribute('data-phone-status')&&getComputedStyle(a,'::before').width==='10px');
+    return {count:links.length,invalid:invalid.length,labels:labels.length,invalidLabels:invalidLabels.length,status:status.length};
    });
    const initialPhones=await checkPhones();
-   assert.deepEqual(initialPhones,{count:info.phones.length,invalid:0,labels:0,status:2});
+   assert.deepEqual(initialPhones,{count:info.phones.length,invalid:0,labels:path==='/'?1:2,invalidLabels:0,status:2});
+   // Reproduce a tracker replacing all the contents of the matched anchors, without placing a call.
+   const swapped=await p.evaluate(original=>{
+    const targets=document.querySelectorAll('a[href="'+original+'"]');
+    for(const a of targets){
+     a.textContent='+7 (495) 000-00-01';
+     a.href='tel:+74950000001';
+    }
+    return targets.length;
+   },info.phones[0]);
+   assert.equal(swapped,initialPhones.count);
+   assert.deepEqual(await checkPhones(),initialPhones);
    assert.equal(await p.locator('#comparison-title').textContent(),info.lastTitle);
    await gallery.locator('.comparison-next').click();
    assert.equal(new URL(p.url()).searchParams.get('case'),cases[0]);
