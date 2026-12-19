@@ -186,8 +186,56 @@ async function checkInteractions(browser){
    await p.close();
   }
  }
+ await checkQuizInvitations(context);
  await checkCalculatorPaints(context);
  await context.close();
+}
+
+// Isolated Callibri-shaped controls let CI exercise visitor intent without contacting a vendor.
+async function checkQuizInvitations(context){
+ for(const [width,mode] of [[640,'inline'],[1280,'inline'],[375,'modal'],[640,'manual'],[1280,'outside'],[640,'existing'],[640,'unknown']]){
+  const p=await context.newPage();
+  p.setDefaultTimeout(7500);
+  const errors=[];p.on('pageerror',err=>errors.push(err.message));
+  await p.setViewportSize({width,height:900});
+  await p.goto(mode==='modal'?'https://interaction.test/otdelka-balkonov/':'https://interaction.test/');
+  const chat=p.locator('callibri-online-chat-container');
+  const opened=p.locator('callibri-online-chat-container.callibri_opened');
+  const button=p.locator('callibri-online-chat-outside-icon .outer');
+  await p.evaluate(({width,mode})=>{
+   const icon=document.createElement('callibri-online-chat-outside-icon');
+   const panel=document.createElement('callibri-online-chat-container');
+   const toggle=document.createElement('button');toggle.className='outer';toggle.textContent='Chat';
+   icon.style.cssText='position:fixed;left:2px;bottom:2px;z-index:99999';
+   icon.attachShadow({mode:'open'}).append(toggle);
+   const close=document.createElement('button');close.className='close-button';close.textContent='Close';close.hidden=width>700;
+   if(mode!=='unknown')panel.attachShadow({mode:'open'}).append(close);
+   const setOpen=value=>{for(const element of [icon,panel])element.classList.toggle('callibri_opened',value);};
+   toggle.onclick=()=>setOpen(!panel.classList.contains('callibri_opened'));
+   close.onclick=()=>setOpen(false);
+   if(mode==='existing')setOpen(true);
+   document.body.append(icon,panel);
+  },{width,mode});
+  if(mode==='modal')await p.locator('[data-quiz-open]').first().evaluate(el=>el.click());
+  else if(mode!=='outside')await p.locator('#quiz').scrollIntoViewIfNeeded();
+  if(mode==='manual')await button.click();
+  else if(mode!=='existing')await chat.evaluate(el=>{
+   document.querySelector('callibri-online-chat-outside-icon').classList.add('callibri_opened');
+   el.classList.add('callibri_opened');
+  });
+  if(mode==='inline'||mode==='modal'){
+   await opened.waitFor({state:'detached'});
+   const section=mode==='modal'?'#quiz-modal':'#quiz';
+   await p.locator(section+' .quiz-next-button').click();
+   assert(await p.locator(section+' [data-step]').nth(1).isVisible());
+   if(mode==='modal')await p.keyboard.press('Escape');
+   await button.click();
+  }
+  assert.equal(await opened.count(),1,mode+' must keep the chat available');
+  assert.deepEqual(errors,[]);
+  await p.close();
+  console.log('Quiz invitation check passed: '+mode+' '+width+'px');
+ }
 }
 
 // Exercise actual controls in Chromium, using only the isolated interaction.test
