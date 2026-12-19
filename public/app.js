@@ -278,6 +278,45 @@ import {promotionMonth} from './promotion-month.mjs';
  }
  document.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{el.setCustomValidity('');clearHint(el.closest('form'));}));
  const quizDialog=document.querySelector('dialog#quiz-modal');
+ // Callibri auto-opens once per session. Never dismiss a chat opened by the visitor.
+ function guardQuizInvitation(){
+  const inline=$('[data-inline-estimate]');
+  if((!inline&&!quizDialog)||!('MutationObserver' in window))return;
+  const panelTag='callibri-online-chat-container',iconTag='callibri-online-chat-outside-icon';
+  const listeners=new AbortController();
+  const observer=new MutationObserver(watch);
+  const stop=()=>{observer.disconnect();listeners.abort();};
+  const manual=e=>{if(e.isTrusted&&(e.target.localName===iconTag||e.target.localName===panelTag))stop();};
+  // Capture before the widget handles a tap or keyboard activation, even inside its shadow root.
+  for(const type of ['pointerdown','click','keydown'])document.addEventListener(type,manual,{capture:true,passive:true,signal:listeners.signal});
+  let panel=null;
+  function watch(){
+   if(!panel){
+    panel=$(panelTag);
+    if(!panel)return;
+    observer.disconnect();
+    if(panel.classList.contains('callibri_opened'))return stop();
+    observer.observe(panel,{attributes:true,attributeFilter:['class']});
+    return;
+   }
+   if(!panel.classList.contains('callibri_opened'))return;
+   stop();
+   // Check visibility only on first open, never on scroll or every answer.
+   if(!quizDialog?.open){
+    const r=inline?.getBoundingClientRect();
+    if(!r?.height||Math.min(innerHeight,r.bottom)-Math.max(0,r.top)<Math.min(96,r.height))return;
+   }
+   const mobile=panel.shadowRoot?.querySelector('.close-button');
+   // Only use known native controls so the widget releases its own scroll lock.
+   if(!mobile)return;
+   const icon=$(iconTag+'.callibri_opened');
+   const close=mobile.offsetWidth?mobile:icon?.shadowRoot?.querySelector('.outer');
+   close?.click();
+  }
+  observer.observe(document.body,{childList:true});
+  watch();
+ }
+ guardQuizInvitation();
  const quizControllers=new Map();
  document.querySelectorAll('[data-lead-form="quiz"]').forEach(form=>{
   let step=0,started=false;
