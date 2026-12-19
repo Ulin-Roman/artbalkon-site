@@ -304,12 +304,13 @@ import {promotionMonth} from './promotion-month.mjs';
    // Check visibility only on first open, never on scroll or every answer.
    if(!quizDialog?.open){
     const r=inline?.getBoundingClientRect();
-    if(!r||Math.min(innerHeight,r.bottom)-Math.max(0,r.top)<Math.min(96,r.height)||!r.height)return;
+    if(!r?.height||Math.min(innerHeight,r.bottom)-Math.max(0,r.top)<Math.min(96,r.height))return;
    }
    const mobile=panel.shadowRoot?.querySelector('.close-button');
+   // Only use known native controls so the widget releases its own scroll lock.
+   if(!mobile)return;
    const icon=$(iconTag+'.callibri_opened');
-   const close=mobile?.offsetWidth?mobile:icon?.shadowRoot?.querySelector('.outer');
-   // Use the native control to release scroll lock. Fail open if Callibri changes its UI.
+   const close=mobile.offsetWidth?mobile:icon?.shadowRoot?.querySelector('.outer');
    close?.click();
   }
   observer.observe(document.body,{childList:true});
