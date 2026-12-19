@@ -1,4 +1,5 @@
 import {execFile} from 'node:child_process';
+import {gzipSync} from 'node:zlib';
 import {promisify} from 'node:util';
 import {build as bundleScript} from 'esbuild';
 import {mkdir,readFile,writeFile,cp,rm,readdir,stat} from 'node:fs/promises';
@@ -11,8 +12,7 @@ import {heroImageSizes} from './hero-image-sizes.mjs';
 const responsiveImages=JSON.parse(await readFile('src/responsive-images.json','utf8'));
 const cottageGalleryPreviews=JSON.parse(await readFile('src/cottage-gallery-previews.json','utf8'));
 const appSource=await readFile('public/app.js','utf8');
-const sourceText=(await Promise.all((await readdir('src')).filter(n=>/\.(mjs|html)$/.test(n)).map(n=>readFile('src/'+n,'utf8')))).join('\n')+appSource+'\n'+await readFile(new URL(import.meta.url),'utf8');
-const cssResult=await optimizeCss((await readFile('public/styles.css','utf8'))+'\n'+(await readFile('public/styles-extra.css','utf8')),sourceText);
+const styleSource=(await readFile('public/styles.css','utf8'))+'\n'+(await readFile('public/styles-extra.css','utf8'));
 const giftVersion=createHash('sha256').update(await readFile('src/gift-3d.mjs','utf8')).update(await readFile('package-lock.json','utf8')).digest('hex').slice(0,12);
 const calculatorSceneVersion=createHash('sha256').update(await readFile('public/calculator-scene.mjs','utf8')).update(await readFile('package-lock.json','utf8')).digest('hex').slice(0,12);
 // Static imports are bundled into the existing classic deferred script.
@@ -113,7 +113,7 @@ const optimizeHtml=(html,pagePath)=>html.replace(/https:\/\/[^"\s<>]+\/assets\/[
  const preview=pagePath==='/osteklenie-kottedzhej/'&&isPortfolioThumbnail?cottageGalleryPreviews[entry.src]:undefined;
  const variants=preview?[...entry.variants,preview].sort((a,b)=>a.width-b.width):entry.variants;
  return dimensionedTag.replace(/\s(?:srcset|sizes)="[^"]*"/g,'').replace('src="'+src+'"','src="'+entry.src+'"') .replace('>',' srcset="'+variants.map(v=>v.src+' '+v.width+'w').join(', ')+'" sizes="'+sizes+'">');
-}).replace(/\/(styles\.css|app\.js)\?v=[^" ]+/g,(_,file)=>'/'+file+'?v='+fingerprint(file==='styles.css'?cssResult.code:appCode));
+}).replace(/\/app\.js\?v=[^" ]+/g,'/app.js?v='+fingerprint(appCode));
 import {shellWithQuiz as shell,home,servicePageWithSeo as servicePage,esc,homeHeroImage,serviceHeroAsset} from '../src/components.mjs';
 import {company,services,serviceSeo,integrations} from '../src/content.mjs';
 import {showHeroPrices} from '../src/landing-pages.mjs';
@@ -133,7 +133,6 @@ const baseCss=css=>base==='/'?css:css.replace(/url\((['"]?)\/(?!\/)/g,`url($1${b
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist',{recursive:true});
 await cp('public','dist',{recursive:true});
-await writeFile('dist/styles.css',baseCss(cssResult.code));
 await writeFile('dist/app.js',appCode);
 await bundleScript({entryPoints:['src/gift-3d.mjs'],outfile:'dist/gift-3d.js',bundle:true,minify:true,format:'esm',target:['es2020'],legalComments:'eof'});
 await bundleScript({entryPoints:['public/calculator-scene.mjs'],outfile:'dist/calculator-scene.js',bundle:true,minify:true,format:'esm',target:['chrome100','firefox100','safari15.4'],legalComments:'none'});
@@ -262,11 +261,37 @@ function preloadHero(html){
  const hint='<link rel="preload" as="image" fetchpriority="high" imagesrcset="'+sources+'" imagesizes="'+sizes+'">';
  return html.replace(/<meta name="viewport"[^>]*>/,tag=>tag+hint);
 }
+// Build one blocking stylesheet per document. All service pages share a cache key.
+// Use final HTML (including dialogs and noscript) and the emitted JS, not the
+// entire component library: the library contains markup for unrelated pages.
+const styleGroups=new Map();
+function queuePage(file,html,styleFile){
+ if(!styleGroups.has(styleFile))styleGroups.set(styleFile,[]);
+ styleGroups.get(styleFile).push({file,html});
+}
+async function writeStyledPages(){
+ const scripts=await Promise.all(['app.js','gift-3d.js','calculator-scene.js'].map(name=>readFile('dist/'+name,'utf8')));
+ const runtime=[appSource,...scripts].join('\n');
+ const marker='href="'+base+'styles.css?v=performance-1"';
+ for(const [styleFile,pages] of styleGroups){
+  const rendered=pages.map(page=>page.html).join('\n');
+  const {code,removed}=await optimizeCss(styleSource,runtime+'\n'+rendered);
+  const sheet=baseCss(code);
+  const href='href="'+base+styleFile+'?v='+fingerprint(sheet)+'"';
+  await writeFile('dist/'+styleFile,sheet);
+  for(const {file,html} of pages){
+   if(html.split(marker).length!==2)throw Error('Expected exactly one stylesheet placeholder in '+file);
+   await writeFile(file,html.replace(marker,href));
+  }
+  console.log(styleFile+': '+pages.length+' pages, '+removed.length+' unused selectors removed, '+Buffer.byteLength(sheet)+' bytes ('+gzipSync(sheet).length+' gzip)');
+ }
+}
 async function page(path,body,meta={}){
  const dir='dist'+path;
  await mkdir(dir,{recursive:true});
  const html=await prepareMedia(optimizeHtml(shell(body,{path,...meta}),path));
- await writeFile(dir+'index.html',preloadHero(baseHtml(html)));
+ const styleFile=path==='/'?'styles.css':meta.noindex?'styles-documents.css':'styles-services.css';
+ queuePage(dir+'index.html',preloadHero(baseHtml(html)),styleFile);
  if(!meta.noindex)routes.push(path);
 }
 const permanentRedirects=[];
@@ -356,7 +381,7 @@ ErrorDocument 404 ${base}404.html
  <FilesMatch "\\.(?:html|json|xml|txt)$">
   Header set Cache-Control "no-cache"
  </FilesMatch>
- <FilesMatch "^(?:styles\\.css|app\\.js|gift-3d\\.js|calculator-scene\\.js)$">
+ <FilesMatch "^(?:styles(?:-services|-documents)?\\.css|app\\.js|gift-3d\\.js|calculator-scene\\.js)$">
   Header set Cache-Control "public, max-age=31536000, immutable"
  </FilesMatch>
  <FilesMatch "\\.(?:webp|jpg|jpeg|png|svg|ico|woff2|mp4)$">
@@ -369,7 +394,8 @@ ErrorDocument 404 ${base}404.html
 const privacy=(await readFile('src/privacy.html','utf8')).replaceAll('{{SITE_URL}}',esc(company.origin.replace(/\/$/,''))).replaceAll('{{SITE_LABEL}}',esc(company.origin.replace(/^https?:\/\//,'').replace(/\/$/,'')));
 await page('/privacy/',`<article class="container legal"><p class="eyebrow">ДОКУМЕНТЫ</p><h1>Политика конфиденциальности</h1>${privacy}</article>`,{title:'Политика конфиденциальности — ArtBalkon',description:'Политика обработки персональных данных посетителей сайта ArtBalkon: цели обработки, права пользователей, защита данных и контакты оператора.',noindex:true});
 await page('/consent/',`<article class="container legal"><p class="eyebrow">ДОКУМЕНТЫ</p><h1>Согласие на обработку персональных данных</h1><p>Отправляя форму с отмеченным полем согласия, я разрешаю ${esc(company.operator)} обрабатывать предоставленные мной имя, номер телефона и сведения о заявке для связи со мной, подготовки расчёта и обсуждения заказа.</p><p>Обработка включает сбор, запись, систематизацию, накопление, хранение, уточнение, использование и удаление указанных данных. Данные об источнике перехода и рекламные метки используются для определения источника заявки.</p><p>Согласие действует до достижения целей обработки или его отзыва. Я могу отозвать согласие по электронной почте <a href="mailto:${company.privacyEmail}">${company.privacyEmail}</a>, указав в теме «Отзыв согласия на обработку персональных данных».</p><p>Подробные условия изложены в <a href="/privacy/">политике конфиденциальности</a>.</p></article>`,{title:'Согласие на обработку персональных данных — ArtBalkon',description:'Условия согласия на обработку персональных данных при отправке заявки в ArtBalkon: состав данных, цели обработки, срок действия и порядок отзыва.',noindex:true});
-await writeFile('dist/404.html',baseHtml(optimizeHtml(shell('<section class="section container legal"><p class="eyebrow">404</p><h1>Такой страницы нет</h1><p class="explanatory-subtitle">Вернитесь на главную — там услуги, цены и наши работы.</p><a class="button" href="/">На главную ↗</a></section>',{title:'Страница не найдена — ArtBalkon',description:'Запрошенная страница не найдена. Перейдите на главную страницу ArtBalkon.',path:'/404.html',noindex:true}))));
+queuePage('dist/404.html',baseHtml(optimizeHtml(shell('<section class="section container legal"><p class="eyebrow">404</p><h1>Такой страницы нет</h1><p class="explanatory-subtitle">Вернитесь на главную — там услуги, цены и наши работы.</p><a class="button" href="/">На главную ↗</a></section>',{title:'Страница не найдена — ArtBalkon',description:'Запрошенная страница не найдена. Перейдите на главную страницу ArtBalkon.',path:'/404.html',noindex:true}))),'styles.css');
+await writeStyledPages();
 if(mailForms){
  await mkdir('dist/api',{recursive:true});
  for(const file of ['leads.php','mail-lib.php'])await cp('server/'+file,'dist/api/'+file);
@@ -397,5 +423,5 @@ for(const file of built){
  if(!referenceText.includes(asset)){await rm(file);omitted++;}
 }
 console.log(`Shared assets: ${duplicates.aliases} byte-identical duplicates (${duplicates.duplicateBytes} bytes)`);
-console.log(`Optimized CSS: ${cssResult.removed.length} unused selectors removed; CSS ${Buffer.byteLength(cssResult.code)} bytes, JS ${Buffer.byteLength(appCode)} bytes`);
+console.log('Bundled JS: '+Buffer.byteLength(appCode)+' bytes');
 console.log(`ArtBalkon: ${routes.length+2} pages built; ${omitted} unused source assets omitted from dist`);
