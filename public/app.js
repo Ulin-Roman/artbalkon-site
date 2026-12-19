@@ -544,7 +544,10 @@ import {promotionMonth} from './promotion-month.mjs';
   const calcTotal=finishCalculator.querySelector('[data-calc-total]'),calcFrom=finishCalculator.querySelector('[data-calc-from]');
   // The preview may sit far below the first controls on narrow screens.
   const preview=finishCalculator.querySelector('.finish-calc-preview')||finishCalculator;
-  let calculatorObserver=null;
+  // Keep the price and form state synchronous. A large canvas can be far below
+  // the controls on a phone, so only draw when the preview is close to view.
+  const watchPreview='IntersectionObserver' in window;
+  let previewNear=!watchPreview,pendingScene=null,sceneFrame=0;
   const calculatorSceneEvents=['pointerdown','focusin','input','change'];
   const calculatorScene=createCalculatorSceneLoader({
    load:async attempt=>{
@@ -555,13 +558,22 @@ import {promotionMonth} from './promotion-month.mjs';
     return module.createCalculatorScene(finishCalculator,siteBase);
    },
    onReady:()=>{
-    calculatorObserver?.disconnect();calculatorObserver=null;
     calculatorSceneEvents.forEach(event=>finishCalculator.removeEventListener(event,startCalculatorScene));
     finishCalculator.classList.add('calculator-scene-ready');
    }
   });
-  const renderCalculatorScene=calculatorScene.render;
-  const startCalculatorScene=()=>calculatorScene.start();
+  const startCalculatorScene=()=>{if(previewNear)calculatorScene.start();};
+  const flushScene=()=>{
+   if(!previewNear||!pendingScene)return;
+   calculatorScene.render(pendingScene);
+   pendingScene=null;
+  };
+  const renderCalculatorScene=state=>{
+   pendingScene=state;
+   // The renderer schedules its own animation frame. Give the browser a paint
+   // for the new selection and price first, coalescing rapid input in between.
+   if(previewNear&&!sceneFrame)sceneFrame=requestAnimationFrame(()=>{sceneFrame=0;flushScene();});
+  };
   calculatorSceneEvents.forEach(event=>finishCalculator.addEventListener(event,startCalculatorScene));
   let currentEstimate=null;
   const read=()=>{const state=Object.fromEntries(new FormData(controls));state.insulation=state['insulation-enabled']?'yes':'no';return state;};
@@ -635,10 +647,13 @@ import {promotionMonth} from './promotion-month.mjs';
   });
   dialog.querySelector('[data-calc-close]').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
   updateEstimate();
-  if('IntersectionObserver' in window){
-   calculatorObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))startCalculatorScene();},{rootMargin:'64px 0px'});
+  if(watchPreview){
+   const calculatorObserver=new IntersectionObserver(entries=>{
+    previewNear=entries[entries.length-1].isIntersecting;
+    if(previewNear){flushScene();startCalculatorScene();}
+   },{rootMargin:'64px 0px'});
    calculatorObserver.observe(preview);
-  }else startCalculatorScene();
+  }else{flushScene();startCalculatorScene();}
  }
 
  const certificateSlider=$('[data-certificates]');

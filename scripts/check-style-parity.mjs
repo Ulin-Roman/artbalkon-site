@@ -125,6 +125,15 @@ async function checkInteractions(browser){
      phones:[...document.querySelectorAll('a[href^="tel:"]')].map(a=>a.href),hidden:tail?.querySelectorAll('*').length||0};
    });
    assert.ok(info.phones.length>=4&&new Set(info.phones).size===1);
+   // Parse the phone anchors the same way a selector-scoped tracker sees them.
+   const checkPhones=()=>p.evaluate(()=>{
+    const links=[...document.querySelectorAll('a[href^="tel:"]')];
+    const invalid=links.filter(a=>a.textContent.replace(/\D/g,'')!==a.href.replace(/\D/g,'')||a.dataset.event!=='phone_click');
+    const labels=links.filter(a=>a.matches('.quiz-phone')&&(!a.querySelector('strong')||!a.textContent.includes('Или просто позвоните')));
+    return {count:links.length,invalid:invalid.length,labels:labels.length,status:links.filter(a=>a.querySelector('[data-phone-status]')).length};
+   });
+   const initialPhones=await checkPhones();
+   assert.deepEqual(initialPhones,{count:info.phones.length,invalid:0,labels:0,status:2});
    assert.equal(await p.locator('#comparison-title').textContent(),info.lastTitle);
    await gallery.locator('.comparison-next').click();
    assert.equal(new URL(p.url()).searchParams.get('case'),cases[0]);
@@ -171,12 +180,101 @@ async function checkInteractions(browser){
    const old=await summary();assert.equal(await summary(),old);
    await p.locator('[data-calc-controls] input[name=walls]:not(:checked)').first().evaluate(el=>el.click());
    assert.notEqual(await summary(),old);
+   assert.deepEqual(await checkPhones(),initialPhones);
    assert.deepEqual(errors,[]);
    console.log('Interaction pass '+path+' '+width+'px: '+cases.length+' cases, '+initial+' active elements, '+info.hidden+' deferred, '+info.phones.length+' phone links');
    await p.close();
   }
  }
+ await checkCalculatorPaints(context);
  await context.close();
+}
+
+// Exercise actual controls in Chromium, using only the isolated interaction.test
+// routes above. Event Timing samples are lab diagnostics, not a field INP score.
+async function checkCalculatorPaints(context){
+ for(const width of [375,1280]){
+  const p=await context.newPage();
+  p.setDefaultTimeout(9500);
+  await p.setViewportSize({width,height:width===375?667:900});
+  const errors=[];
+  p.on('pageerror',err=>errors.push(err.message));
+  await p.goto('https://interaction.test/');
+  await p.evaluate(()=>{
+   const canvas=document.querySelector('[data-calc-canvas]');
+   const draw=canvas.getContext('2d'),clear=draw.clearRect.bind(draw);
+   const log={frames:0,events:[],feedback:[]};
+   window.paintStats=log;
+   draw.clearRect=(...args)=>{
+    // Ignore smaller clears for the glazing and trim within a single frame.
+    if(args[0]===0&&args[1]===0&&args[2]===340&&args[3]===480)log.frames++;
+    return clear(...args);
+   };
+   if(PerformanceObserver.supportedEntryTypes.includes('event')){
+    const observer=new PerformanceObserver(list=>{
+     for(const e of list.getEntries())if(e.interactionId&&e.name==='click')log.events.push(e.duration);
+    });
+    observer.observe({type:'event',durationThreshold:16});
+   }
+   document.querySelector('[data-calc-controls]').addEventListener('change',e=>{
+    const at=e.timeStamp;
+    requestAnimationFrame(()=>setTimeout(()=>log.feedback.push(Math.round(performance.now()-at)),0));
+   });
+  });
+  const align=selector=>p.locator(selector).first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  const settle=()=>p.evaluate(async()=>{for(let i=0;i<5;i++)await new Promise(r=>requestAnimationFrame(r));});
+  await align('.finish-calc-preview');
+  await p.locator('[data-calc-canvas]').waitFor({state:'visible'});
+  await settle();
+  const image=()=>p.locator('[data-calc-canvas]').evaluate(el=>el.toDataURL());
+  const initial=await image();
+  const selection=key=>'.finish-calc-option:has(input[name=walls][value='+key+'])';
+  await align(selection('pvc'));
+  await settle();
+  const near=()=>p.locator('.finish-calc-preview').evaluate(el=>{const r=el.getBoundingClientRect();return r.top<innerHeight+64&&r.bottom>-64;});
+  const visible=await near();
+  await p.evaluate(()=>{window.paintStats.frames=0;});
+  const total=p.locator('[data-calc-total]');
+  let previous=await total.textContent();
+  for(const key of ['pvc','laminate','lining','laminate','pvc']){
+   await p.locator(selection(key)).click();
+   assert.ok(await p.locator('[name=walls][value='+key+']').isChecked());
+   const price=await total.textContent();
+   assert.notEqual(price,previous);previous=price;
+   await settle();
+  }
+  const stats=await p.evaluate(()=>window.paintStats);
+  console.log('Calculator feedback '+width+'px visible='+visible+' renders='+stats.frames+' click-ms='+JSON.stringify(stats.events)+' after-frame-ms='+JSON.stringify(stats.feedback));
+  await align('.finish-calc-preview');
+  await settle();
+  assert.notEqual(createHash('sha256').update(await image()).digest('hex'),createHash('sha256').update(initial).digest('hex'));
+  const draws=await p.evaluate(()=>window.paintStats.frames);
+  console.log('Calculator preview '+width+'px draws after reveal='+draws+' final price='+previous);
+  if(!visible){
+   assert.equal(stats.frames,0,'Offscreen changes must not redraw the invisible scene');
+   assert.equal(draws,1,'Reveal must draw only the final selection');
+  }else assert.ok(draws>0);
+  // Test coalescing separately. Depending on the responsive layout, the
+  // preview may still be visible while the user changes a wall material.
+  const finalImage=createHash('sha256').update(await image()).digest('hex');
+  await align('#contacts');
+  await settle();
+  assert.equal(await near(),false);
+  await p.evaluate(()=>{window.paintStats.frames=0;});
+  for(const key of ['lining','laminate','pvc']){
+   await p.locator('[name=walls][value='+key+']').evaluate(el=>el.click());
+   await settle();
+  }
+  assert.equal(await total.textContent(),previous);
+  assert.equal(await p.evaluate(()=>window.paintStats.frames),0);
+  await align('.finish-calc-preview');
+  await settle();
+  assert.equal(await p.evaluate(()=>window.paintStats.frames),1);
+  assert.equal(createHash('sha256').update(await image()).digest('hex'),finalImage);
+  console.log('Offscreen preview '+width+'px: 0 hidden draws, 1 on reveal, identical image and price');
+  assert.deepEqual(errors,[]);
+  await p.close();
+ }
 }
 
 // Compare a cold AVIF navigation with the original WebP markup in isolation.
