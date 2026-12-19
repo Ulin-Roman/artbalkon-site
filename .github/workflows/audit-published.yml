@@ -48,9 +48,11 @@ jobs:
             };
             const closeChat=async()=>{
               if(!await chat.count())return;
-              await icon.click();
+              const close = chat.locator('.close-button');
+              await close.waitFor({state:'visible'});
+              await close.click();
               await chat.waitFor({state:'detached'});
-              await log('Collapsed the chat using its visible toggle.');
+              await log('Collapsed the chat using its visible in-panel mobile close button.');
             };
             await log('## Live quiz, Chromium 640 x 900, DPR 2');
             await p.goto('https://artbalkon.site/',{waitUntil:'domcontentloaded',timeout:45000});
