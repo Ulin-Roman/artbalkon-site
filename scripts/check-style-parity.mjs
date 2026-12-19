@@ -16,11 +16,11 @@ const browser=await chromium.launch();
 let count=0;
 try{
  const page=await browser.newPage({locale:'ru-RU',reducedMotion:'reduce'});
- // No real navigation. Only local font bytes are supplied to the fixture.
+ // Serve fonts and images from the build. Block all external connections.
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
-  if(url.origin==='https://layout.test'&&/^\/assets\/fonts\/[\w.-]+\.woff2$/.test(url.pathname)){
-   return route.fulfill({path:'dist'+url.pathname,contentType:'font/woff2',headers:{'Access-Control-Allow-Origin':'*'}});
+  if(url.origin==='https://layout.test'&&/^\/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:woff2|webp|jpe?g|png|svg)$/i.test(url.pathname)){
+   return route.fulfill({path:'dist'+url.pathname,headers:{'Access-Control-Allow-Origin':'*'}});
   }
   return route.abort();
  });
@@ -46,10 +46,13 @@ try{
    .replace('<head>','<head><base href="https://layout.test/">')
    .replace(tag,'<style id="checked-sheet"></style><style>*,*::before,*::after{transition:none!important;animation:none!important}</style>');
   await page.setContent(fixture,{waitUntil:'load'});
+  await page.waitForFunction(()=>[...document.querySelectorAll('.certificate-paper img')].every(el=>el.complete&&el.naturalWidth>0));
   const snapshot=sheetText=>page.evaluate(async text=>{
    document.getElementById('checked-sheet').textContent=text;
    void document.body.offsetWidth;
    await document.fonts.ready;
+   await Promise.all([...document.images].filter(el=>el.currentSrc&&el.clientWidth&&!el.complete).map(el=>el.decode().catch(()=>{})));
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const props=['display','position','color','backgroundColor','font','lineHeight','padding','margin','gap','border','borderRadius','gridTemplateColumns','alignItems','justifyContent','transform','opacity','visibility','overflow','objectFit','zIndex'];
    const elements=document.querySelectorAll('body,body *:not(svg *)');
    const rows=[];
