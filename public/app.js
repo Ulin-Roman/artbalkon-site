@@ -7,6 +7,9 @@ import {promotionMonth} from './promotion-month.mjs';
 (() => {
  'use strict';
  const $=s=>document.querySelector(s);
+ // Do not recreate text nodes on repeat interactions. Keep phone markup under Callibri's control.
+ const setLabel=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+ const clearHint=form=>{const hint=form?.querySelector('.form-error');if(hint?.firstChild)hint.replaceChildren();};
  const landingHero=$('.landing-hero');
  if(landingHero){
   const grid=landingHero.querySelector('.landing-grid'),ratings=landingHero.querySelector('.hero-rating-badges'),utp=landingHero.querySelector(':scope>.landing-utp');
@@ -190,7 +193,8 @@ import {promotionMonth} from './promotion-month.mjs';
   }
  });
  addEventListener('resize',()=>{if(toggle?.getAttribute('aria-expanded')==='true'&&!toggle.getClientRects().length)closeMenu(false);},{passive:true});
- document.querySelectorAll('.nav-services').forEach(dropdown=>{
+ const navDropdowns=[...document.querySelectorAll('.nav-services')];
+ navDropdowns.forEach(dropdown=>{
   const group=dropdown.closest('.nav-service-group')||dropdown;
   const desktop=group.closest('.desktop-nav');
   if(desktop){
@@ -200,7 +204,7 @@ import {promotionMonth} from './promotion-month.mjs';
   }
   group.addEventListener('keydown',e=>{if(e.key==='Escape'&&dropdown.open){e.preventDefault();e.stopPropagation();dropdown.open=false;dropdown.querySelector('summary').focus();}});
  });
- document.addEventListener('click',e=>{document.querySelectorAll('.nav-services[open]').forEach(dropdown=>{if(!dropdown.contains(e.target))dropdown.open=false;});});
+ document.addEventListener('click',e=>{navDropdowns.forEach(dropdown=>{if(dropdown.open&&!dropdown.contains(e.target))dropdown.open=false;});});
  document.querySelectorAll('.service-page-faq').forEach((faq,index)=>{
   const answers=[...faq.querySelectorAll(':scope > div > details')];
   answers.forEach(answer=>{
@@ -272,7 +276,7 @@ import {promotionMonth} from './promotion-month.mjs';
   for(const el of fields){if(el.name==='phone')el.setCustomValidity(phoneIsValid(el.value)?'':'Введите 10 цифр после +7. Номер не должен состоять из одинаковых цифр.');if(el.name==='name'||el.name==='size')el.setCustomValidity(el.value.trim()?'':'Пожалуйста, заполните это поле.');if(!el.checkValidity()){el.reportValidity();el.focus();return false;}}
   return true;
  }
- document.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{el.setCustomValidity('');el.closest('form')?.querySelector('.form-error')?.replaceChildren();}));
+ document.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{el.setCustomValidity('');clearHint(el.closest('form'));}));
  const quizDialog=document.querySelector('dialog#quiz-modal');
  const quizControllers=new Map();
  document.querySelectorAll('[data-lead-form="quiz"]').forEach(form=>{
@@ -308,10 +312,21 @@ import {promotionMonth} from './promotion-month.mjs';
    if(next.disabled!==!ready)next.disabled=!ready;
    if(next.getAttribute('aria-disabled')!==String(!ready))next.setAttribute('aria-disabled',String(!ready));
   };
-  const showStep=(index,focus=true)=>{step=Math.max(0,Math.min(lastStep,index));steps.forEach((el,i)=>el.hidden=i!==step);stepCount.textContent=`Шаг ${step+1} из ${steps.length}`;progress.max=steps.length;progress.value=step+1;back.disabled=step===0;next.hidden=step===lastStep;submit.hidden=step!==lastStep;form.querySelector('.form-error').textContent='';syncPreview();syncNextState();if(focus)steps[step]?.querySelector('legend,input[name="name"]')?.focus({preventScroll:true});};
+  const showStep=(index,focus=true)=>{
+   step=Math.max(0,Math.min(lastStep,index));
+   steps.forEach((el,i)=>{if(el.hidden!==(i!==step))el.hidden=i!==step;});
+   setLabel(stepCount,'Шаг '+(step+1)+' из '+steps.length);
+   if(progress.max!==steps.length)progress.max=steps.length;
+   if(progress.value!==step+1)progress.value=step+1;
+   if(back.disabled!==(step===0))back.disabled=step===0;
+   if(next.hidden!==(step===lastStep))next.hidden=step===lastStep;
+   if(submit.hidden!==(step!==lastStep))submit.hidden=step!==lastStep;
+   clearHint(form);syncPreview();syncNextState();
+   if(focus)steps[step]?.querySelector('legend,input[name="name"]')?.focus({preventScroll:true});
+  };
   const advance=()=>{begin();if(validate(form,steps[step]))showStep(Math.min(lastStep,step+1));};
   const controller={form,steps,lastStep,begin,showStep,advance,currentStep:()=>step,atLastStep:()=>step===lastStep};quizControllers.set(form,controller);
-  form.addEventListener('change',()=>{begin();syncPreview();syncNextState();form.querySelector('.form-error')?.replaceChildren();});
+  form.addEventListener('change',()=>{begin();syncPreview();syncNextState();clearHint(form);});
   form.addEventListener('input',()=>{begin();syncNextState();});
   next?.addEventListener('click',advance);back?.addEventListener('click',()=>showStep(Math.max(0,step-1)));
   form.addEventListener('keydown',e=>{if(e.key==='Enter'&&step<lastStep&&e.target.tagName==='INPUT'){e.preventDefault();if(next&&!next.disabled)advance();}});
@@ -401,16 +416,21 @@ import {promotionMonth} from './promotion-month.mjs';
  }
  document.querySelectorAll('[data-before-after-more]').forEach(button=>{
   const section=button.closest('.before-after-section');
+  const grid=section.querySelector('.before-after-grid');
+  const tail=section.querySelector('template[data-gallery-tail]')?.content;
+  const pending=[...(tail||section).querySelectorAll('.before-after-card[hidden]')];
   button.addEventListener('click',()=>{
-   const remaining=[...section?.querySelectorAll('.before-after-card[hidden]')||[]];
-   const nextCards=remaining.slice(0,6);
+   // Set visibility while detached. Only the single append is visible to DOM observers.
+   const nextCards=pending.splice(0,6);
+   if(!nextCards.length)return;
    nextCards.forEach(card=>{card.hidden=false;card.classList.add('is-visible');});
-   button.setAttribute('aria-expanded','true');
-   if(remaining.length<=6){
+   if(tail)grid.append(...nextCards);
+   if(button.getAttribute('aria-expanded')!=='true')button.setAttribute('aria-expanded','true');
+   if(!pending.length){
     button.hidden=true;
-    nextCards[0]?.querySelector('[data-comparison]')?.focus({preventScroll:true});
+    nextCards[0].querySelector('[data-comparison]')?.focus({preventScroll:true});
    }
-   if(nextCards.length)track('before_after_show_more',{count:nextCards.length});
+   track('before_after_show_more',{count:nextCards.length});
   });
  });
  document.querySelectorAll('.glazing-benefits-copy').forEach(block=>{
@@ -436,16 +456,23 @@ import {promotionMonth} from './promotion-month.mjs';
  const comparisonModal=$('#comparison-modal');
  if(comparisonModal){
   let comparisonOpener=null,comparisonOpenedByPointer=false;
-  document.addEventListener('keydown',e=>{if(!['Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Enter',' '].includes(e.key))return;comparisonOpenedByPointer=false;document.querySelectorAll('[data-comparison].is-pointer-dialog-return').forEach(card=>card.classList.remove('is-pointer-dialog-return'));});
+  document.addEventListener('keydown',e=>{
+   if(!comparisonOpenedByPointer||!['Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Enter',' '].includes(e.key))return;
+   comparisonOpenedByPointer=false;
+   (comparisonOpener||document.activeElement)?.classList.remove('is-pointer-dialog-return');
+  });
   const beforeImage=$('#comparison-before'),afterImage=$('#comparison-after'),beforeLabel=$('#comparison-before-label'),afterLabel=$('#comparison-after-label'),comparisonTitle=$('#comparison-title');
-  const comparisonCards=[...document.querySelectorAll('[data-comparison]')],comparisonPrev=comparisonModal.querySelector('.comparison-prev'),comparisonNext=comparisonModal.querySelector('.comparison-next');
+  // Use the same buttons when they are moved from the template into the gallery.
+  // Direct case links, history and next/previous also work before Show More.
+  const comparisonCards=[...document.querySelectorAll('[data-comparison],template[data-gallery-tail]')]
+   .flatMap(el=>el.content?[...el.content.querySelectorAll('[data-comparison]')]:[el]);
+  const comparisonPrev=comparisonModal.querySelector('.comparison-prev'),comparisonNext=comparisonModal.querySelector('.comparison-next');
   const watermarkPreview=comparisonCards[0]?.querySelector('.before-after-preview>span');
   let comparisonIndex=0;
   const fitComparison=()=>{
    if(!comparisonModal.open||![beforeImage,afterImage].every(img=>img.complete&&img.naturalWidth))return;
    const grid=comparisonModal.querySelector('.comparison-modal-grid'),shell=comparisonModal.querySelector('.comparison-modal-shell');
    const ratios=[beforeImage,afterImage].map(img=>Math.max(3/4,img.naturalWidth/img.naturalHeight));
-   [beforeImage,afterImage].forEach((img,index)=>{img.style.aspectRatio=String(ratios[index]);img.style.objectFit='cover';});
    const mobile=matchMedia('(max-width:640px)').matches;
    const shortLandscape=matchMedia('(min-width:480px) and (max-width:640px) and (max-height:480px) and (orientation:landscape)').matches;
    const singleColumn=mobile&&!shortLandscape;
@@ -457,6 +484,8 @@ import {promotionMonth} from './promotion-month.mjs';
     const watermarkWidth=parseFloat(getComputedStyle(watermarkPreview,'::after').width);
     if(watermarkWidth>0)comparisonModal.style.setProperty('--comparison-watermark-width',`${100*watermarkWidth/previewWidth}%`);
    }
+   // Finish all layout reads before touching image styles.
+   [beforeImage,afterImage].forEach((img,index)=>{img.style.aspectRatio=String(ratios[index]);img.style.objectFit='cover';});
    const height=Math.max(120,innerHeight-180);
    const contentWidth=height*(singleColumn?Math.max(...ratios):ratios[0]+ratios[1])+(singleColumn?0:gap);
    const availableWidth=Math.min(1480,innerWidth-(mobile?20:48));
@@ -464,10 +493,15 @@ import {promotionMonth} from './promotion-month.mjs';
    comparisonModal.style.width=Math.min(availableWidth,preferredWidth)+'px';
    grid.style.gridTemplateColumns=singleColumn?'minmax(0,1fr)':ratios.map(r=>`minmax(0,${r}fr)`).join(' ');
   };
-  beforeImage.addEventListener('load',fitComparison);
-  afterImage.addEventListener('load',fitComparison);
-  new MutationObserver(fitComparison).observe(comparisonModal,{attributes:true,attributeFilter:['open']});
-  window.addEventListener('resize',fitComparison);
+  let fitFrame=0;
+  const scheduleComparisonFit=()=>{
+   if(!comparisonModal.open||fitFrame)return;
+   fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitComparison();});
+  };
+  beforeImage.addEventListener('load',scheduleComparisonFit);
+  afterImage.addEventListener('load',scheduleComparisonFit);
+  new MutationObserver(scheduleComparisonFit).observe(comparisonModal,{attributes:true,attributeFilter:['open']});
+  window.addEventListener('resize',scheduleComparisonFit);
   const showComparison=(index,trackOpen=false,syncUrl=true)=>{
    if(!comparisonCards.length)return;
    comparisonIndex=(index+comparisonCards.length)%comparisonCards.length;
@@ -475,7 +509,7 @@ import {promotionMonth} from './promotion-month.mjs';
    beforeImage.style.removeProperty('aspect-ratio');afterImage.style.removeProperty('aspect-ratio');
    afterImage.toggleAttribute('data-after-soft-tone',card.hasAttribute('data-after-soft-tone'));
    beforeImage.src=new URL(card.dataset.before,siteBase).href;afterImage.src=new URL(card.dataset.after,siteBase).href;
-   comparisonTitle.textContent=card.dataset.title;beforeLabel.textContent='До';afterLabel.textContent='После';
+   setLabel(comparisonTitle,card.dataset.title);setLabel(beforeLabel,'До');setLabel(afterLabel,'После');
    beforeImage.alt=`${card.dataset.title} — ${beforeVisualized||visualized?'до работ':beforeReal?'до работ ArtBalkon':'до начала работ'}`;
    afterImage.alt=`${card.dataset.title} — ${visualized?'после работ':'после работ ArtBalkon'}`;
    if(syncUrl){const url=new URL(location.href);url.searchParams.set('case',card.dataset.case);history[comparisonModal.open?'replaceState':'pushState'](history.state,'',url);}
@@ -560,7 +594,13 @@ import {promotionMonth} from './promotion-month.mjs';
   }
   controls.addEventListener('input',updateEstimate);controls.addEventListener('change',updateEstimate);controls.addEventListener('submit',e=>e.preventDefault());
   // Only an open summary needs labels, quantities, line prices and the full lead text.
+  let summaryFor=null,summaryText='';
   function renderCalculationSummary({state,estimate}){
+   // A repeat opening with the same estimate needs no new rows or text mutations.
+   if(summaryFor===currentEstimate){
+    dialog.querySelector('[data-calc-details]').open=false;
+    return summaryText;
+   }
    const names={walls:'Стены',ceiling:'Потолок',floor:'Пол',exterior:'Наружная отделка',glazing:'Остекление',insulation:'Утепление',lighting:'Освещение'};
    const items=estimate.items.map(item=>[names[item.key]+(item.key==='lighting'?'':' · '+quantity(item.quantity)+' '+item.unit),item.amount]);
    const total=estimate.total;
@@ -582,6 +622,7 @@ import {promotionMonth} from './promotion-month.mjs';
     row.className='finish-calc-breakdown-row';label.textContent=name;price.textContent='от '+currency(amount);row.append(label,price);return row;
    }));
    dialog.querySelector('[data-calc-details]').open=false;
+   summaryFor=currentEstimate;summaryText=calculation;
    return calculation;
   }
   calcRequest.addEventListener('click',()=>{
