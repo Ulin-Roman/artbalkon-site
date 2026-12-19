@@ -200,7 +200,10 @@ async function checkFirstPhoto(browser){
   const hints=html.match(/<link rel="preload" as="image"[^>]*>/g)||[];
   assert.equal(hints.length,1);
   for(const field of ['type="image/avif"','fetchpriority="high"','imagesrcset="'+srcset+'"','imagesizes="'+sizes+'"'])assert.ok(hints[0].includes(field));
-  const fallback=html.replace(match[0],()=>img).replace(hints[0],()=>hints[0].replace(' type="image/avif"','').replace(srcset,webSet));
+  // Simulate a browser with no AVIF support for every copy of this photograph.
+  const source='<source type="image/avif" srcset="'+srcset+'" sizes="'+sizes+'">';
+  const fallback=html.replace(match[0],()=>img).replaceAll(source,'')
+   .replace(hints[0],()=>hints[0].replace(' type="image/avif"','').replace(srcset,webSet));
   const cases=detailed?[[320,1],[375,2],[412,1.75],[430,3],[640,2],[641,1],[768,1],[1101,1],[1280,1],[1440,2]]:[[375,2],[1280,1]];
   for(const [width,dpr] of cases){
    const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:dpr,locale:'ru-RU',reducedMotion:'reduce'});
