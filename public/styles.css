@@ -7,3 +7,13 @@ callibri-online-chat-container {
   --callibri-online-chat-font: Manrope, Arial, sans-serif;
   --callibri-online-chat-header-font: Manrope, Arial, sans-serif;
 }
+
+/* Match the space below the ratings before app.js measures the real text.
+   Short windows and no-script views keep the existing conservative fallback. */
+@media (max-width:640px) and (min-height:641px) and (scripting:enabled) {
+  .landing-hero > .landing-trust.landing-utp { --hero-utp-offset:-90px; }
+  .landing-hero.insulation-hero > .landing-trust.landing-utp { --hero-utp-offset:24px; }
+}
+@media (max-width:370px) and (min-height:641px) and (scripting:enabled) {
+  .landing-hero:not(.insulation-hero) > .landing-trust.landing-utp { --hero-utp-offset:-70px; }
+}
