@@ -316,7 +316,17 @@ async function firstPhoto(html,pagePath){
  for(const v of variants)await writeFile('dist'+v.path,v.data);
  const candidates=variants.map(v=>v.path+' '+v.width+'w').join(', ');
  console.log('Hero AVIF',pagePath,variants.map(v=>v.width+'w '+v.webp+' -> '+v.data.length+' SSIM '+v.score.toFixed(4)).join(' | '));
- return html.replace(tag,()=>'<picture style="display:contents"><source type="image/avif" srcset="'+candidates+'" sizes="'+sizes+'">'+tag+'</picture>');
+ const picture=img=>'<picture style="display:contents"><source type="image/avif" srcset="'+candidates+'" sizes="'+sizes+'">'+img+'</picture>';
+ const original=tag.match(/\ssrc="([^"]+)"/)?.[1];
+ // The first gallery card can show the same photo as the hero. Reuse its
+ // chosen resource at every density, including in browsers using WebP.
+ // Only touch lazy copies with the exact same source; leave full-size links alone.
+ return html.replace(/<img\b[^>]*>/g,img=>{
+  if(img===tag)return picture(img);
+  if(!original||!img.includes(' src="'+original+'"')||!img.includes(' loading="lazy"')||img.includes(' data-src='))return img;
+  const copy=img.replace(/\s(?:srcset|sizes)="[^"]*"/g,'').replace('>',()=> ' srcset="'+list+'" sizes="'+sizes+'">');
+  return picture(copy);
+ });
 }
 // Hint only the preferred format. Browsers without AVIF skip the typed hint
 // and discover the unchanged WebP fallback on the eager high-priority img.
