@@ -17,3 +17,9 @@ callibri-online-chat-container {
 @media (max-width:370px) and (min-height:641px) and (scripting:enabled) {
   .landing-hero:not(.insulation-hero) > .landing-trust.landing-utp { --hero-utp-offset:-70px; }
 }
+
+/* Keep the reference header width independent of the wider page sections. */
+.site-header .header-inner {
+  width: min(1220px, 100% - 2 * clamp(16px, 4.2vw, 60px));
+  margin-inline: auto;
+}
