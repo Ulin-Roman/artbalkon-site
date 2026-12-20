@@ -76,23 +76,29 @@ try{
    assert.equal(actual.length,reference.length);
    const different=reference.findIndex((value,i)=>value!==actual[i]);
    if(different!==-1)throw Error(file+' at '+width+'px: '+reference[different]+' vs '+actual[different]);
-   if(file==='index.html'){
+   if(html.includes('class="container landing-hero')){
     const hero=await pages[1].evaluate(()=>{
-     const root=document.querySelector('.home-hero');
+     const root=document.querySelector('.landing-hero');
      const box=selector=>root.querySelector(selector).getBoundingClientRect();
-     const rows=[...root.querySelectorAll('.home-benefits > li')];
-     const description=box('.hero-description'),list=box('.home-benefits'),cta=box('[data-quiz-open]');
+     const rows=[...root.querySelectorAll('.hero-benefits > li')];
+     const description=box('.hero-description'),list=box('.hero-benefits'),cta=box('[data-quiz-open]');
      const photo=box('.landing-photo'),heading=box('h1'),ratings=box('.hero-rating-badges');
+     const header=document.querySelector('.site-header .header-inner').getBoundingClientRect();
+     const grid=box('.landing-grid');
+     const badge=root.querySelector('.gift-badge-icon')?.getBoundingClientRect();
+     const stacked=root.classList.contains('insulation-hero');
      return {
+      aligned:Math.abs(header.left-grid.left)<1 && Math.abs(header.right-grid.right)<1,
       count:rows.length,
       checks:rows.every(li=>li.clientHeight && parseFloat(getComputedStyle(li,'::before').borderLeftWidth)>0),
       ordered:description.height>0 && description.bottom<=list.top && list.bottom<=cta.top && cta.bottom<=ratings.top,
       clear:!root.querySelector('.landing-price,.landing-utp'),
       fits:document.documentElement.scrollWidth<=document.documentElement.clientWidth,
-      mobile:innerWidth>640 || (box('.gift-badge-icon').bottom<=heading.top && ratings.bottom<=photo.bottom+1)
+      mobile:innerWidth>640 || ((!badge||badge.bottom<=heading.top) &&
+       (stacked?photo.bottom<=heading.top:ratings.bottom<=photo.bottom+1))
      };
     });
-    assert.deepEqual(hero,{count:3,checks:true,ordered:true,clear:true,fits:true,mobile:true},'Home benefits at '+width+'px: '+JSON.stringify(hero));
+    assert.deepEqual(hero,{aligned:true,count:3,checks:true,ordered:true,clear:true,fits:true,mobile:true},file+' benefits at '+width+'px: '+JSON.stringify(hero));
    }
    const badEmail=await pages[1].evaluate(()=>{
     const links=Array.from(document.querySelectorAll('a[href^="tel:"]'));
@@ -136,7 +142,7 @@ try{
     assert.ok(forms.length&&forms.every(Boolean),file+' consent must start checked, remain editable and be required');
     consentCount+=forms.length;
     if(file==='index.html'){
-     const sizes=[320,350,360,361,374,375,390,412,430,480,540,640,768,820,899,900,901,930,931,960,961,980,1000,1024,1025,1100,1101,1200,1201,1280,1331,1332,1348,1366,1440,1450,1451,1536,1920];
+     const sizes=[320,350,360,361,374,375,390,412,430,431,480,540,640,641,768,820,899,900,901,930,931,960,961,980,1000,1024,1025,1100,1101,1200,1201,1280,1331,1332,1348,1366,1424,1440,1450,1451,1536,1776,1920,2048];
      const failures=[];
      for(const viewport of sizes){
       await pages[1].setViewportSize({width:viewport,height:900});
@@ -146,7 +152,10 @@ try{
        await document.fonts.ready;
        const r=header.getBoundingClientRect();
        const items=Array.from(header.children,el=>el.getBoundingClientRect()).filter(b=>b.width).sort((a,b)=>a.left-b.left);
-       const expected=Math.min(1392,document.documentElement.clientWidth*.92);
+       const grid=document.querySelector('.landing-grid').getBoundingClientRect();
+       const expected=grid.width;
+       const aligned=Math.abs(r.left-grid.left)<1&&Math.abs(r.right-grid.right)<1&&
+        Math.abs(items[0].left-grid.left)<1&&Math.abs(items.at(-1).right-grid.right)<1;
        const fits=items.every((b,i)=>b.left>=r.left-1&&b.right<=r.right+1&&(!i||b.left>=items[i-1].right-1));
        const menuFits=Array.from(header.querySelectorAll('.desktop-nav .nav-service-group')).every(group=>{
         const rect=group.getBoundingClientRect();
@@ -158,9 +167,9 @@ try{
        const contact=header.querySelector('.header-contact').getBoundingClientRect();
        const mailFits=phone.width>0&&mail.width>0&&mail.top>=phone.bottom-1&&mail.bottom<=r.bottom+1&&
         mail.left>=contact.left-1&&mail.right<=contact.right+1&&messages.right<=contact.right+1;
-       return {width:r.width,expected,fits,menuFits,mailFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
+       return {width:r.width,expected,aligned,fits,menuFits,mailFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
       });
-      if(!metrics.fits||!metrics.menuFits||!metrics.mailFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
+      if(!metrics.aligned||!metrics.fits||!metrics.menuFits||!metrics.mailFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
      }
      assert.deepEqual(failures,[],'Header geometry '+JSON.stringify(failures));
      console.log('Header widths and alignment verified: '+sizes.length);
