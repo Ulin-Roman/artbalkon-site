@@ -199,6 +199,32 @@ try{
  await checkInteractions(browser);
 }finally{await browser.close();}
 
+// Walk a fresh consultation without submitting any data.
+async function checkConsultation(form){
+ const steps=form.locator('[data-step]'),next=form.locator('.quiz-next-button');
+ const count=await steps.count();
+ assert.ok(count>=2);
+ assert.equal(await form.locator('input[type="radio"]:checked').count(),0);
+ for(let i=0;i<count-1;i++){
+  const step=steps.nth(i);
+  assert(await step.isVisible());
+  assert(await next.isDisabled());
+  await step.locator('.quiz-option').first().click();
+  assert(await next.isEnabled());
+  await next.click();
+ }
+ assert(await steps.last().isVisible());
+ assert(await form.locator('input[name="consent"]').isChecked());
+ await form.locator('.back-button').click();
+ assert(await steps.nth(count-2).locator('input[type="radio"]').first().isChecked());
+ assert(await next.isEnabled());
+ await form.evaluate(el=>el.reset());
+ await steps.first().waitFor({state:'visible'});
+ assert.equal(await form.locator('input[type="radio"]:checked').count(),0);
+ assert(await next.isDisabled());
+ assert(await form.locator('input[name="consent"]').isChecked());
+}
+
 // Exercise the actual bundle with local assets only. Never contact tracking or lead services.
 async function checkInteractions(browser){
  const context=await browser.newContext({locale:'ru-RU',reducedMotion:'reduce'});
@@ -291,9 +317,9 @@ async function checkInteractions(browser){
    assert.equal(await p.locator('#application-modal [name=project]').inputValue(),await cta.getAttribute('data-project'));
    await p.keyboard.press('Escape');
    await p.locator('[data-quiz-open]').first().evaluate(el=>el.click());
-   await p.locator('#quiz-next-modal').click();
-   assert.equal(await p.locator('#quiz-modal [data-step]').nth(1).isVisible(),true);
+   await checkConsultation(p.locator('#quiz-modal form[data-lead-form="quiz"]'));
    await p.keyboard.press('Escape');
+   if(path!=='/')await checkConsultation(p.locator('#quiz form[data-lead-form="quiz"]'));
    await p.locator('[data-callback-open]').first().evaluate(el=>el.click());
    assert.equal(await p.locator('#callback-modal input[type=tel]').isVisible(),true);
    await p.keyboard.press('Escape');
@@ -375,8 +401,7 @@ async function checkQuizInvitations(context){
    await opened.waitFor({state:'detached'});
    const section=mode==='modal'?'#quiz-modal':'#quiz';
    if(mode==='modal'){
-    await p.locator(section+' .quiz-next-button').click();
-    assert(await p.locator(section+' [data-step]').nth(1).isVisible());
+    await checkConsultation(p.locator(section+' form[data-lead-form="quiz"]'));
     await p.keyboard.press('Escape');
    }else{
     const form=p.locator('#quiz form[data-inline-estimate]');
