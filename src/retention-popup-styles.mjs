@@ -30,7 +30,10 @@ export const retentionPopupStyles=String.raw`/* Kept with popup HTML so cached e
 .retention-description strong{color:var(--ink,#222727);font-weight:550}
 .retention-form{min-width:0;margin-top:26px}
 .retention-phone-field{display:flex;align-items:center;gap:12px;padding:0 16px;border:1px solid #cddad8;border-radius:12px;background:#fff;min-height:56px}
-.retention-phone-field:focus-within{border-color:var(--teal,#00777e);box-shadow:0 0 0 3px rgba(0,119,126,.09)}
+.retention-phone-field:focus-within{border-color:var(--teal,#00777e)}
+@media(forced-colors:active){
+ .retention-phone-field:focus-within{outline:1px solid Highlight;outline-offset:-1px}
+}
 .retention-phone-field .ui-icon{width:21px;height:21px;flex:0 0 21px;color:var(--muted,#6e7474)}
 .retention-phone-field input{width:100%;min-width:0;padding:14px 0;border:0;border-radius:0;background:transparent;color:var(--ink,#222727);font-size:16px;outline:0}
 .retention-form .form-error:empty{display:none}
