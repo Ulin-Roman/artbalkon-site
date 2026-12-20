@@ -195,6 +195,8 @@ async function checkInteractions(browser){
    // Parse the phone anchors the same way a selector-scoped tracker sees them.
    const checkPhones=()=>p.evaluate(()=>{
     const links=[...document.querySelectorAll('a[href^="tel:"]')];
+    const addresses=[...document.querySelectorAll('a.phone-mail')];
+    if(addresses.length!==links.length||addresses.some(a=>a.href!=='mailto:balkonart@yandex.ru'||a.textContent!=='balkonart@yandex.ru'))return {invalidMail:true};
     const invalid=links.filter(a=>a.textContent.replace(/\D/g,'')!==a.href.replace(/\D/g,'')||a.dataset.event!=='phone_click');
     const labels=[...document.querySelectorAll('.quiz-phone')];
     const invalidLabels=labels.filter(label=>!label.querySelector('strong > a[href^="tel:"]')||!label.textContent.includes('Или просто позвоните'));
