@@ -8,25 +8,12 @@ callibri-online-chat-container {
   --callibri-online-chat-header-font: Manrope, Arial, sans-serif;
 }
 
-/* Match the space below the ratings before app.js measures the real text.
-   Short windows and no-script views keep the existing conservative fallback. */
-@media (max-width:640px) and (min-height:641px) and (scripting:enabled) {
-  .landing-hero > .landing-trust.landing-utp { --hero-utp-offset:-90px; }
-  .landing-hero.insulation-hero > .landing-trust.landing-utp { --hero-utp-offset:24px; }
-}
-@media (max-width:370px) and (min-height:641px) and (scripting:enabled) {
-  .landing-hero:not(.insulation-hero) > .landing-trust.landing-utp { --hero-utp-offset:-70px; }
-}
-
-/* Match the centered header of artbalkon-site2 on every page. */
-.site-header .container.header-inner {
-  width: min(1392px, 92%);
-  max-width: none;
-  margin-inline: auto;
+/* The shared .container sets both the header and first-screen edges. */
+@media (max-width: 374px) {
+  .site-header .container.header-inner .brand { width: min(27vw, 100px); flex-basis: min(27vw, 100px); }
 }
 @media (max-width: 360px) {
   .site-header .header-contact .phone { display: inline-flex; gap: 4px; }
-  .site-header .container.header-inner .brand { width: 90px; flex-basis: 90px; }
 }
 @media (min-width: 900.01px) and (max-width: 1024px) and (pointer: fine) {
   .site-header .header-inner { gap: 5px; }
@@ -39,10 +26,11 @@ callibri-online-chat-container {
 @media (min-width: 1450.01px) {
   .site-header .header-inner { gap: 10px; }
   .site-header .desktop-nav { font-size: 14px; gap: 10px; }
+  .site-header .header-cta { flex: none; white-space: nowrap; }
 }
 
-/* The home page lists the benefits directly under its introductory text. */
-.home-benefits {
+/* Show the same list below each service description. */
+.hero-benefits {
   display: grid;
   gap: 13px;
   max-width: 100%;
@@ -55,12 +43,12 @@ callibri-online-chat-container {
   letter-spacing: -.018em;
   line-height: 1.45;
 }
-.home-benefits li {
+.hero-benefits li {
   display: flex;
   align-items: center;
   gap: 14px;
 }
-.home-benefits li::before {
+.hero-benefits li::before {
   content: "";
   flex: none;
   box-sizing: border-box;
@@ -71,38 +59,42 @@ callibri-online-chat-container {
   transform: translateY(-2px) rotate(-45deg);
 }
 @media (max-width: 900px), (max-height: 760px) {
-  .home-benefits { gap: 7px; margin: 15px 0 19px; }
+  .hero-benefits { gap: 7px; margin: 15px 0 19px; }
 }
 @media (max-width: 640px) {
   /* Reserve the top of the photo for the gift badge, even on short screens. */
-  .landing-hero.home-hero .landing-grid > .landing-copy {
+  .landing-hero:not(.insulation-hero) .landing-grid > .landing-copy {
     padding: 94px clamp(12px, 4vw, 20px) 24px;
     transform: none;
   }
-  .landing-hero.home-hero .landing-grid .landing-copy-main {
+  .landing-hero .landing-grid .landing-copy-main {
     justify-content: center;
     padding-top: 0;
   }
-  .landing-hero.home-hero .landing-photo {
+  .landing-hero:not(.insulation-hero) .landing-photo {
     height: auto;
     min-height: 0;
     align-self: stretch;
   }
-  .home-hero .landing-photo .hero-image { position: absolute; inset: 0; }
-  .landing-hero.home-hero .landing-photo::after {
+  .landing-hero:not(.insulation-hero) .landing-photo .hero-image { position: absolute; inset: 0; }
+  .landing-hero:not(.insulation-hero) .landing-photo::after {
     background: linear-gradient(180deg, rgba(3,20,21,.24), rgba(3,20,21,.64) 22%, rgba(3,20,21,.86));
   }
-  .home-hero .landing-copy-main > p.hero-description.explanatory-subtitle {
+  .landing-hero .landing-copy-main > p.hero-description.explanatory-subtitle {
     display: block;
     margin: 12px auto 0;
     text-align: center !important;
     --text-hero: clamp(15px, 4vw, 17px);
     --explanatory-subtitle-color: #fff;
   }
-  .home-benefits { gap: 6px; margin: 16px 0 20px; font-size: 16px; color: #fff; }
-  .home-benefits li { gap: 10px; }
-  .home-benefits li::before { width: 14px; height: 8px; border-color: #7ee7e0; }
+  .hero-benefits { gap: 6px; margin: 16px 0 20px; font-size: 16px; color: #fff; }
+  .hero-benefits li { gap: 10px; }
+  .hero-benefits li::before { width: 14px; height: 8px; border-color: #7ee7e0; }
+  /* The insulation page stacks its copy below the photo on a light background. */
+  .insulation-hero .landing-copy-main > p.hero-description.explanatory-subtitle { --explanatory-subtitle-color: var(--muted); }
+  .insulation-hero .hero-benefits { color: var(--ink); }
+  .insulation-hero .hero-benefits li::before { border-color: var(--teal); }
 }
 @media (max-width: 540px) {
-  .home-benefits { margin: 13px 0 17px; font-size: clamp(14px, 4vw, 15px); }
+  .hero-benefits { margin: 13px 0 17px; font-size: clamp(14px, 4vw, 15px); }
 }
