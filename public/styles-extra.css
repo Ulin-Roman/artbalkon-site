@@ -4566,9 +4566,6 @@ a[data-phone-status].is-active::before{background:#22c55e;animation:phone-status
 .project-estimate-section--quiz .project-estimate-controls>button{min-width:0;max-width:100%;min-height:48px;margin:0;border-radius:999px;line-height:1.4;white-space:normal}
 .project-estimate-section--quiz .project-estimate-controls .back-button{flex:0 0 auto;padding:12px 13px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px}
 .project-estimate-section--quiz .project-estimate-controls .back-button:disabled{color:#8b9691;cursor:default}
-.project-estimate-section--quiz .project-estimate-controls .quiz-next-button{display:inline-flex;flex:0 1 190px;align-items:center;justify-content:center;gap:12px;margin-left:auto;padding:12px 20px;border:1px solid var(--teal);background:var(--teal);color:#fff;font-size:15px;font-weight:600}
-.project-estimate-section--quiz .project-estimate-controls .quiz-next-button:disabled{border-color:#dbe4e0;background:#eef3f0;color:#68796f;box-shadow:none;cursor:default}
-.project-estimate-section--quiz .project-estimate-controls .quiz-next-button.is-ready:hover{border-color:var(--teal-hover);background:var(--teal-hover);color:#fff}
 .project-estimate-section--quiz .project-estimate-controls .project-estimate-submit{display:inline-flex;flex:1;width:auto;margin:0;padding:12px 15px;font-size:15px}
 .project-estimate-section--quiz :is(.project-estimate-step,.project-estimate-photo,.project-estimate-controls button)[hidden]{display:none!important}
 @media(max-width:1100px){
@@ -4605,7 +4602,6 @@ a[data-phone-status].is-active::before{background:#22c55e;animation:phone-status
  .project-estimate-section--quiz .project-estimate-gift-terms{margin-top:10px;font-size:10px}
  .project-estimate-section--quiz .project-estimate-controls{gap:10px;padding-top:20px}
  .project-estimate-section--quiz .project-estimate-controls .back-button{padding-inline:10px;font-size:13px}
- .project-estimate-section--quiz .project-estimate-controls .quiz-next-button{flex:1;gap:9px;padding-inline:14px;font-size:14px}
  .project-estimate-section--quiz .project-estimate-controls .project-estimate-submit{gap:8px;padding-inline:10px;font-size:14px}
 }
 @media(max-width:360px){
@@ -4754,7 +4750,7 @@ main :is(.landing-hero .landing-copy-main,.section,.case-intro,.thermal-section,
  --primary-button-hover-shadow:0 9px 20px rgba(23,50,47,.14),inset 0 1px 1px rgba(255,255,255,.95),inset 0 0 0 1px rgba(0,119,126,.6),inset 0 -2px 3px rgba(23,50,47,.1);
  --primary-button-active-shadow:0 3px 8px rgba(23,50,47,.08),inset 0 0 0 1px rgba(0,119,126,.6),inset 0 2px 4px rgba(23,50,47,.12);
 }
-:is(.scroll-top,.button:not(.button-outline,.button-white,.reviews-white-button),.social-subscribe--cards .social-card-cta,.reviews-white-button,.before-after-lead,.quiz-form .quiz-next-button:enabled,.project-estimate-section--quiz .project-estimate-controls .quiz-next-button:enabled,.finishing-style-tabs button,.promotion-card-copy>span){
+:is(.scroll-top,.button:not(.button-outline,.button-white,.reviews-white-button),.social-subscribe--cards .social-card-cta,.reviews-white-button,.before-after-lead,.quiz-form .quiz-next-button:enabled,.finishing-style-tabs button,.promotion-card-copy>span){
  background:var(--primary-button-background);
  border-color:var(--primary-button-border-color,#00777e);
  color:var(--primary-button-color,#fff);
@@ -4764,19 +4760,19 @@ main :is(.landing-hero .landing-copy-main,.section,.case-intro,.thermal-section,
  transform:none;
  transition:var(--primary-button-transition);
 }
-:is(.scroll-top,.button:not(.button-outline,.button-white,.reviews-white-button),.social-subscribe--cards .social-card-cta,.reviews-white-button,.before-after-lead,.quiz-form .quiz-next-button:enabled,.project-estimate-section--quiz .project-estimate-controls .quiz-next-button:enabled,.finishing-style-tabs button):hover:not(:disabled),.promotion-card:hover:not(:disabled) .promotion-card-copy>span{
+:is(.scroll-top,.button:not(.button-outline,.button-white,.reviews-white-button),.social-subscribe--cards .social-card-cta,.reviews-white-button,.before-after-lead,.quiz-form .quiz-next-button:enabled,.finishing-style-tabs button):hover:not(:disabled),.promotion-card:hover:not(:disabled) .promotion-card-copy>span{
  background:var(--primary-button-hover-background);
  border-color:var(--primary-button-hover-border-color,#006a71);
  box-shadow:var(--primary-button-hover-shadow);
  filter:none;
  transform:var(--primary-button-hover-transform);
 }
-:is(.scroll-top,.button:not(.button-outline,.button-white,.reviews-white-button),.social-subscribe--cards .social-card-cta,.reviews-white-button,.before-after-lead,.quiz-form .quiz-next-button:enabled,.project-estimate-section--quiz .project-estimate-controls .quiz-next-button:enabled,.finishing-style-tabs button):active:not(:disabled),.promotion-card:active:not(:disabled) .promotion-card-copy>span{
+:is(.scroll-top,.button:not(.button-outline,.button-white,.reviews-white-button),.social-subscribe--cards .social-card-cta,.reviews-white-button,.before-after-lead,.quiz-form .quiz-next-button:enabled,.finishing-style-tabs button):active:not(:disabled),.promotion-card:active:not(:disabled) .promotion-card-copy>span{
  background:var(--primary-button-active-background);
  box-shadow:var(--primary-button-active-shadow);
  transform:translateY(0);
 }
-:is(.scroll-top,.button:not(.button-outline,.button-white,.reviews-white-button),.social-subscribe--cards .social-card-cta,.reviews-white-button,.before-after-lead,.quiz-form .quiz-next-button:enabled,.project-estimate-section--quiz .project-estimate-controls .quiz-next-button:enabled,.finishing-style-tabs button):focus-visible,.promotion-card:focus-visible:not(:disabled) .promotion-card-copy>span{
+:is(.scroll-top,.button:not(.button-outline,.button-white,.reviews-white-button),.social-subscribe--cards .social-card-cta,.reviews-white-button,.before-after-lead,.quiz-form .quiz-next-button:enabled,.finishing-style-tabs button):focus-visible,.promotion-card:focus-visible:not(:disabled) .promotion-card-copy>span{
  outline:2px solid var(--primary-button-focus-color,#00777e);
  outline-offset:3px;
 }
@@ -4843,7 +4839,6 @@ main .landing-hero .landing-copy-main>p.hero-description.explanatory-subtitle{fo
 .application-modal-copy>p:not(.eyebrow){font-size:var(--text-body);line-height:1.6}
 .button,.before-after-lead,.social-subscribe--cards .social-card-cta,
 .quiz-form .quiz-controls .button,.quiz-form .quiz-controls .quiz-next-button,
-.project-estimate-section--quiz .project-estimate-controls .quiz-next-button,
 .project-estimate-section--quiz .project-estimate-controls .project-estimate-submit{font-size:16px;font-weight:650;line-height:1.4}
 .before-after-title{font-size:22px;font-weight:650}
 .desktop-nav{font-size:15px;font-weight:600}
@@ -4912,7 +4907,6 @@ main .landing-hero .landing-copy-main>p.hero-description.explanatory-subtitle{fo
  .before-after-title{font-size:20px}
  .button,.before-after-lead,.social-subscribe--cards .social-card-cta,
  .quiz-form .quiz-controls .button,.quiz-form .quiz-controls .quiz-next-button,
- .project-estimate-section--quiz .project-estimate-controls .quiz-next-button,
  .project-estimate-section--quiz .project-estimate-controls .project-estimate-submit{font-size:15px}
  .quiz-form .quiz-progress-row,.quiz-progress-row>span:last-child,
  .project-estimate-section--quiz .project-estimate-progress-row{font-size:12px}
@@ -5002,17 +4996,12 @@ main .landing-hero .landing-copy-main>p.hero-description.explanatory-subtitle{fo
 
 /* Keep the email action outside the phone link replaced by Callibri. */
 .phone-pair{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;flex-shrink:0}
-body a.phone-mail{display:block;width:fit-content;max-width:100%;margin:0;padding:2px 0;color:inherit;font-size:15px;font-weight:500;line-height:1.4;letter-spacing:normal;white-space:nowrap;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:currentColor;text-underline-offset:3px}
-body a.phone-mail:hover{opacity:.82}
+body a.phone-mail{display:block;width:fit-content;max-width:100%;margin:0;padding:2px 0;color:inherit;font-size:15px;font-weight:500;line-height:1.4;letter-spacing:normal;white-space:nowrap;text-decoration:none}
+body a.phone-mail:hover{opacity:.82;text-decoration:none}
 body a.phone-mail:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-.site-header .header-contact .phone{min-height:24px;line-height:1.24}
-.site-header .header-contact .phone-mail{font-size:12px;line-height:1.35;letter-spacing:-.02em;padding:1px 0 3px}
 .mobile-menu-contact .phone-mail,.retention-direct-call .phone-pair .phone-mail{font-size:14px;color:var(--teal)}
 .final-links .big-phone + .phone-mail{font-size:17px;margin-bottom:8px}
 .contact-location-detail a.phone-mail{margin-inline:auto;color:var(--teal);font-size:16px}
 .footer-grid a.phone-mail{margin-bottom:6px}
 .thank-you .phone-mail{margin-inline:auto}
 @media(max-width:900px){.quiz-phone + a.phone-mail{display:none}}
-@media(max-width:640px){.site-header .header-contact .phone-mail{font-size:11px;letter-spacing:-.04em}}
-@media(max-width:480px){.site-header .header-contact .phone-mail{font-size:10px}}
-@media(max-width:374px){.site-header .header-contact .phone-mail{font-size:9.5px}}
