@@ -412,31 +412,57 @@ async function checkQuizInvitations(context){
   assert.equal(await panel.locator('[aria-pressed=true]').count(),0);
   assert.equal(await mini.locator('[name=name]').count(),0);
   const stepCount=panel.locator('.ab-mini-progress span');
-  const inside=()=>panel.evaluate(el=>{
-   const r=el.getBoundingClientRect();
-   return r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
-  });
+  let firstBounds;
+  const checkPanel=async step=>{
+   assert.equal(await stepCount.textContent(),'Шаг '+step+' из 7');
+   const {fits,bounds}=await panel.evaluate(el=>{
+    const r=el.getBoundingClientRect(),footer=el.querySelector('.ab-mini-progress').getBoundingClientRect();
+    const fits=r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1&&
+     footer.height>0&&Math.abs(footer.bottom-r.bottom)<1;
+    return {fits,bounds:[r.left,r.top,r.width,r.height,footer.left,footer.top,footer.width,footer.height]};
+   });
+   const label='Mini quiz at '+width+'px, step '+step;
+   assert(fits,label+' must fit with progress at the bottom');
+   if(width===1280)assert(Math.abs(bounds[3]-576)<1,label+' must match the 576px reference height');
+   firstBounds??=bounds;
+   assert(bounds.every((value,i)=>Math.abs(value-firstBounds[i])<1),label+' shifted: '+firstBounds+' -> '+bounds);
+  };
   for(let i=0;i<6;i++){
    const current=questions.nth(i);
    await current.waitFor({state:'visible'});
-   assert(await inside(),'Widget outside viewport '+width+' step '+i);
-   assert.equal(await stepCount.textContent(),'Шаг '+(i+1)+' из 7');
+   await checkPanel(i+1);
    if(i===2){
     assert.equal(await current.locator('h3').textContent(),'Какая длина лоджии?');
     await panel.locator('.ab-mini-close').click();
     assert.equal(await launch.locator('small').textContent(),'Продолжить · Шаг 3 из 7');
     await launch.click();
+    await checkPanel(3);
     await panel.locator('.ab-mini-back').click();
+    await checkPanel(2);
     assert.equal(await questions.nth(1).locator('[aria-pressed=true]').count(),1);
     await questions.nth(1).locator('[aria-pressed=true]').click();
     await current.waitFor({state:'visible'});
+    await checkPanel(3);
    }
    await current.locator('[data-answer]').nth(i===0||i===5?1:0).click();
   }
   await mini.waitFor({state:'visible'});
-  assert(await inside(),'Widget contacts outside viewport '+width);
-  assert.equal(await stepCount.textContent(),'Шаг 7 из 7');
+  await checkPanel(7);
   assert.equal(await panel.locator('.ab-mini-progress strong').textContent(),'100%');
+  if(width===320){
+   const viewport=p.viewportSize();
+   await p.setViewportSize({width,height:360});
+   assert(await panel.evaluate(el=>{
+    const body=el.querySelector('.ab-mini-body'),footer=el.querySelector('.ab-mini-progress');
+    const top=footer.getBoundingClientRect().top;
+    body.scrollTop=body.scrollHeight;
+    const back=el.querySelector('.ab-mini-back').getBoundingClientRect();
+    return ['auto','scroll'].includes(getComputedStyle(body).overflowY)&&body.scrollTop>0&&
+     back.top>=body.getBoundingClientRect().top&&back.bottom<=top+1&&Math.abs(footer.getBoundingClientRect().top-top)<1;
+   }),'Short screen must allow scrolling to the last control without moving progress');
+   await p.setViewportSize(viewport);
+   await checkPanel(7);
+  }
   const submit=mini.locator('[type=submit]'),consentBox=mini.locator('[name=consent]');
   assert(await submit.isDisabled());
   assert(await consentBox.isChecked());
