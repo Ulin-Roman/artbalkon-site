@@ -351,9 +351,12 @@ import {promotionMonth} from './promotion-month.mjs';
   form.addEventListener('input',()=>{begin();syncNextState();});
   next?.addEventListener('click',advance);back?.addEventListener('click',()=>showStep(Math.max(0,step-1)));
   form.addEventListener('keydown',e=>{
-   if(e.key!=='Enter'||step===lastStep||e.target.tagName!=='INPUT')return;
+   if(step===lastStep||e.target.tagName!=='INPUT')return;
+   // Space on a previously selected radio may not dispatch a new click.
+   const confirm=inline&&e.key===' '&&e.target.type==='radio'&&e.target.checked;
+   if(e.key!=='Enter'&&!confirm)return;
    e.preventDefault();
-   if(!e.repeat&&(inline||!next?.disabled))advance();
+   if(!e.repeat&&(inline||(next&&!next.disabled)))advance();
   });
   if(inline){
    // A selected radio still fires click when chosen again, including after Back.
