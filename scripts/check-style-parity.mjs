@@ -85,10 +85,17 @@ try{
      const photo=box('.landing-photo'),heading=box('h1'),ratings=box('.hero-rating-badges');
      const header=document.querySelector('.site-header .header-inner').getBoundingClientRect();
      const grid=box('.landing-grid');
+     const expected=Math.min(1392,document.documentElement.clientWidth*.92);
+     const sections=[...document.querySelectorAll('main .container,footer .container')]
+      .filter(el=>el.offsetWidth&&!el.closest('dialog'));
+     const offGrid=sections.filter(el=>{
+      const r=el.getBoundingClientRect();
+      return Math.abs(r.width-expected)>1||Math.abs(r.left-grid.left)>1||Math.abs(r.right-grid.right)>1;
+     }).map(el=>el.className);
      const badge=root.querySelector('.gift-badge-icon')?.getBoundingClientRect();
      const stacked=root.classList.contains('insulation-hero');
      return {
-      aligned:Math.abs(header.left-grid.left)<1 && Math.abs(header.right-grid.right)<1,
+      offGrid,aligned:Math.abs(header.left-grid.left)<1 && Math.abs(header.right-grid.right)<1,
       count:rows.length,
       checks:rows.every(li=>li.clientHeight && parseFloat(getComputedStyle(li,'::before').borderLeftWidth)>0),
       ordered:description.height>0 && description.bottom<=list.top && list.bottom<=cta.top && cta.bottom<=ratings.top,
@@ -98,15 +105,17 @@ try{
        (stacked?photo.bottom<=heading.top:ratings.bottom<=photo.bottom+1))
      };
     });
-    assert.deepEqual(hero,{aligned:true,count:3,checks:true,ordered:true,clear:true,fits:true,mobile:true},file+' benefits at '+width+'px: '+JSON.stringify(hero));
+    assert.deepEqual(hero,{offGrid:[],aligned:true,count:3,checks:true,ordered:true,clear:true,fits:true,mobile:true},file+' benefits at '+width+'px: '+JSON.stringify(hero));
    }
    const badEmail=await pages[1].evaluate(()=>{
-    const links=Array.from(document.querySelectorAll('a[href^="tel:"]'));
+    if(document.querySelector('.site-header a[href^="mailto:"]'))return 'header';
+    const links=Array.from(document.querySelectorAll('a[href^="tel:"]')).filter(a=>!a.closest('.site-header'));
     if(!links.length||links.length!==document.querySelectorAll('a.phone-mail').length)return 'count';
     for(const phone of links){
      const email=(phone.closest('.quiz-phone')||phone).nextElementSibling;
      const where=phone.className||phone.parentElement.parentElement.className;
      if(!email?.matches('a.phone-mail[href="mailto:balkonart@yandex.ru"]')||email.textContent!=='balkonart@yandex.ru')return 'link '+where;
+     if(getComputedStyle(email).textDecorationLine!=='none')return 'decoration '+where;
      if(!phone.getClientRects().length||phone.closest('.mobile-menu'))continue;
      email.scrollIntoView({block:'center',behavior:'instant'});
      const r=email.getBoundingClientRect(),p=phone.getBoundingClientRect();
@@ -141,8 +150,8 @@ try{
     }));
     assert.ok(forms.length&&forms.every(Boolean),file+' consent must start checked, remain editable and be required');
     consentCount+=forms.length;
-    if(file==='index.html'){
-     const sizes=[320,350,360,361,374,375,390,412,430,431,480,540,640,641,768,820,899,900,901,930,931,960,961,980,1000,1024,1025,1100,1101,1200,1201,1280,1331,1332,1348,1366,1424,1440,1450,1451,1536,1776,1920,2048];
+    if(file==='index.html'||file==='otdelka-balkona-pvh-panelyami/index.html'){
+     const sizes=[320,350,360,361,374,375,390,412,430,431,480,540,640,641,700,701,760,761,768,820,899,900,901,930,931,960,961,980,1000,1024,1025,1100,1101,1200,1201,1280,1331,1332,1348,1366,1424,1440,1450,1451,1513,1514,1536,1776,1920,2048];
      const failures=[];
      for(const viewport of sizes){
       await pages[1].setViewportSize({width:viewport,height:900});
@@ -153,26 +162,28 @@ try{
        const r=header.getBoundingClientRect();
        const items=Array.from(header.children,el=>el.getBoundingClientRect()).filter(b=>b.width).sort((a,b)=>a.left-b.left);
        const grid=document.querySelector('.landing-grid').getBoundingClientRect();
-       const expected=grid.width;
+       const expected=Math.min(1392,document.documentElement.clientWidth*.92);
+       const title=document.querySelector('.landing-copy h1').getBoundingClientRect();
+       const photo=document.querySelector('.landing-photo').getBoundingClientRect();
        const aligned=Math.abs(r.left-grid.left)<1&&Math.abs(r.right-grid.right)<1&&
-        Math.abs(items[0].left-grid.left)<1&&Math.abs(items.at(-1).right-grid.right)<1;
+        Math.abs(items[0].left-grid.left)<1&&Math.abs(items.at(-1).right-grid.right)<1&&
+        (innerWidth<=640||(Math.abs(title.left-r.left)<1&&Math.abs(photo.right-r.right)<1));
        const fits=items.every((b,i)=>b.left>=r.left-1&&b.right<=r.right+1&&(!i||b.left>=items[i-1].right-1));
        const menuFits=Array.from(header.querySelectorAll('.desktop-nav .nav-service-group')).every(group=>{
         const rect=group.getBoundingClientRect();
         return !rect.width||Array.from(group.children).every(el=>el.getBoundingClientRect().right<=rect.right+1);
        });
-       const mail=header.querySelector('.header-contact .phone-mail').getBoundingClientRect();
        const phone=header.querySelector('.header-contact .phone').getBoundingClientRect();
        const messages=header.querySelector('.header-messengers').getBoundingClientRect();
        const contact=header.querySelector('.header-contact').getBoundingClientRect();
-       const mailFits=phone.width>0&&mail.width>0&&mail.top>=phone.bottom-1&&mail.bottom<=r.bottom+1&&
-        mail.left>=contact.left-1&&mail.right<=contact.right+1&&messages.right<=contact.right+1;
-       return {width:r.width,expected,aligned,fits,menuFits,mailFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
+       const phoneFits=phone.width>0&&phone.top>=r.top-1&&phone.bottom<=r.bottom+1&&
+        phone.left>=contact.left-1&&phone.right<=messages.left+1&&messages.right<=contact.right+1;
+       return {width:r.width,expected,aligned,fits,menuFits,phoneFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
       });
-      if(!metrics.aligned||!metrics.fits||!metrics.menuFits||!metrics.mailFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
+      if(!metrics.aligned||!metrics.fits||!metrics.menuFits||!metrics.phoneFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
      }
      assert.deepEqual(failures,[],'Header geometry '+JSON.stringify(failures));
-     console.log('Header widths and alignment verified: '+sizes.length);
+     console.log(file+' header and content aligned with the reference grid at '+sizes.length+' widths.');
     }
    }
    await context.close();
@@ -229,7 +240,7 @@ async function checkInteractions(browser){
    const checkPhones=()=>p.evaluate(()=>{
     const links=[...document.querySelectorAll('a[href^="tel:"]')];
     const addresses=[...document.querySelectorAll('a.phone-mail')];
-    if(addresses.length!==links.length||addresses.some(a=>a.href!=='mailto:balkonart@yandex.ru'||a.textContent!=='balkonart@yandex.ru'))return {invalidMail:true};
+    if(document.querySelector('header a[href^="mailto:"]')||addresses.length!==links.filter(a=>!a.closest('header')).length||addresses.some(a=>a.href!=='mailto:balkonart@yandex.ru'||a.textContent!=='balkonart@yandex.ru'))return {invalidMail:true};
     const invalid=links.filter(a=>a.textContent.replace(/\D/g,'')!==a.href.replace(/\D/g,'')||a.dataset.event!=='phone_click');
     const labels=[...document.querySelectorAll('.quiz-phone')];
     const invalidLabels=labels.filter(label=>!label.querySelector('strong > a[href^="tel:"]')||!label.textContent.includes('Или просто позвоните'));
@@ -304,6 +315,20 @@ async function checkInteractions(browser){
    await form.evaluate(el=>el.requestSubmit());
    await form.locator('.thank-you a[href="mailto:balkonart@yandex.ru"]').waitFor({state:'attached'});
    assert.equal(await form.locator('.thank-you a[href^="tel:"]').getAttribute('href'),'tel:+74950000001');
+   const officeMail=p.locator('.contact-location-detail a.phone-mail');
+   const officePhone=p.locator('.contact-location-detail a[href^="tel:"]');
+   const appearance=link=>link.evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el).textDecorationLine]);
+   const settled=link=>link.evaluate(async el=>{getComputedStyle(el).color;await Promise.all(el.getAnimations().map(anim=>anim.finished));});
+   await p.mouse.move(1,1);
+   const idle=await appearance(officePhone);
+   assert.deepEqual(await appearance(officeMail),[idle[0],'none']);
+   await officePhone.hover();await settled(officePhone);
+   const hovered=await appearance(officePhone);
+   assert.notEqual(hovered[0],idle[0]);
+   await officeMail.hover();await settled(officeMail);
+   assert.deepEqual(await appearance(officeMail),[hovered[0],'none']);
+   await p.mouse.move(1,1);await settled(officeMail);
+   assert.deepEqual(await appearance(officeMail),[idle[0],'none']);
    assert.deepEqual(errors,[]);
    console.log('Interaction pass '+path+' '+width+'px: '+cases.length+' cases, '+initial+' active elements, '+info.hidden+' deferred, '+info.phones.length+' phone links');
    await p.close();
@@ -349,9 +374,41 @@ async function checkQuizInvitations(context){
   if(mode==='inline'||mode==='modal'){
    await opened.waitFor({state:'detached'});
    const section=mode==='modal'?'#quiz-modal':'#quiz';
-   await p.locator(section+' .quiz-next-button').click();
-   assert(await p.locator(section+' [data-step]').nth(1).isVisible());
-   if(mode==='modal')await p.keyboard.press('Escape');
+   if(mode==='modal'){
+    await p.locator(section+' .quiz-next-button').click();
+    assert(await p.locator(section+' [data-step]').nth(1).isVisible());
+    await p.keyboard.press('Escape');
+   }else{
+    const form=p.locator('#quiz form[data-inline-estimate]');
+    const stage=name=>form.locator('[data-estimate-stage="'+name+'"]');
+    const back=form.locator('.back-button');
+    const shown=async(name,n)=>{
+     await stage(name).waitFor({state:'visible'});
+     assert.equal(await form.locator('progress').evaluate(el=>el.value),n);
+     assert.equal(await form.locator('[type="submit"]').isVisible(),name==='contact');
+    };
+    assert.equal(await form.locator('.quiz-next-button').count(),0);
+    await shown('object',1);
+    await stage('object').locator('label').first().click();
+    await shown('goal',2);
+    await back.click();
+    await shown('object',1);
+    await stage('object').locator('label').nth(1).click();
+    await shown('goal',2);
+    await stage('goal').locator('label').nth(1).click();
+    await shown('timing',3);
+    await stage('timing').locator('input:checked').press('Enter');
+    await shown('gift',4);
+    await stage('gift').locator('label').last().click();
+    await shown('contact',5);
+    assert(await form.locator('[name=consent]').isChecked());
+    assert.equal(await form.locator('[name=object]:checked').inputValue(),'Лоджия');
+    assert.equal(await form.locator('[name=gift]:checked').inputValue(),'Подарочная карта');
+    await back.click();
+    await shown('gift',4);
+    await stage('gift').locator('input:checked').press('Space');
+    await shown('contact',5);
+   }
    await button.click();
   }
   assert.equal(await opened.count(),1,mode+' must keep the chat available');

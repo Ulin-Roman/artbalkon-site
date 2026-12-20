@@ -71,7 +71,7 @@ import {promotionMonth} from './promotion-month.mjs';
   return {href:'tel:+74951653905',text:'+7 (495) 165-39-05'};
  }
  function appendContactEmail(container){
-  const email=$('header .header-contact a.phone-mail');
+  const email=$('footer a.phone-mail');
   if(email)container.append(email.cloneNode(true));
  }
  let config={},configRequest=null,configLoaded=false;
@@ -330,14 +330,17 @@ import {promotionMonth} from './promotion-month.mjs';
    if(next.disabled!==!ready)next.disabled=!ready;
    if(next.getAttribute('aria-disabled')!==String(!ready))next.setAttribute('aria-disabled',String(!ready));
   };
+  let pendingStep;
   const showStep=(index,focus=true)=>{
+   clearTimeout(pendingStep);
    step=Math.max(0,Math.min(lastStep,index));
    steps.forEach((el,i)=>{if(el.hidden!==(i!==step))el.hidden=i!==step;});
    setLabel(stepCount,'Шаг '+(step+1)+' из '+steps.length);
    if(progress.max!==steps.length)progress.max=steps.length;
    if(progress.value!==step+1)progress.value=step+1;
    if(back.disabled!==(step===0))back.disabled=step===0;
-   if(next.hidden!==(step===lastStep))next.hidden=step===lastStep;
+   if(inline)back.hidden=step===0;
+   if(next&&next.hidden!==(step===lastStep))next.hidden=step===lastStep;
    if(submit.hidden!==(step!==lastStep))submit.hidden=step!==lastStep;
    clearHint(form);syncPreview();syncNextState();
    if(focus)steps[step]?.querySelector('legend,input[name="name"]')?.focus({preventScroll:true});
@@ -347,8 +350,32 @@ import {promotionMonth} from './promotion-month.mjs';
   form.addEventListener('change',()=>{begin();syncPreview();syncNextState();clearHint(form);});
   form.addEventListener('input',()=>{begin();syncNextState();});
   next?.addEventListener('click',advance);back?.addEventListener('click',()=>showStep(Math.max(0,step-1)));
-  form.addEventListener('keydown',e=>{if(e.key==='Enter'&&step<lastStep&&e.target.tagName==='INPUT'){e.preventDefault();if(next&&!next.disabled)advance();}});
-  if(inline)form.addEventListener('reset',()=>requestAnimationFrame(()=>showStep(0,false)));
+  form.addEventListener('keydown',e=>{
+   if(step===lastStep||e.target.tagName!=='INPUT')return;
+   // Space on a previously selected radio may not dispatch a new click.
+   const confirm=inline&&e.key===' '&&e.target.type==='radio'&&e.target.checked;
+   if(e.key!=='Enter'&&!confirm)return;
+   e.preventDefault();
+   if(!e.repeat&&(inline||(next&&!next.disabled)))advance();
+  });
+  if(inline){
+   // A selected radio still fires click when chosen again, including after Back.
+   // Allow a moment for the selected answer and its photo to appear.
+   form.addEventListener('click',event=>{
+    const radio=event.target;
+    if(step===lastStep||!radio.matches('input[type="radio"]:checked')||!steps[step].contains(radio))return;
+    begin();
+    syncPreview();
+    clearTimeout(pendingStep);
+    pendingStep=setTimeout(()=>{
+     if(radio.checked&&steps[step].contains(radio))advance();
+    },280);
+   });
+   form.addEventListener('reset',()=>{
+    clearTimeout(pendingStep);
+    requestAnimationFrame(()=>showStep(0,false));
+   });
+  }
   showStep(0,false);
  });
  const modalQuiz=quizDialog?.querySelector('[data-lead-form="quiz"]');

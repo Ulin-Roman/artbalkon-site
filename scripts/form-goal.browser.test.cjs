@@ -50,11 +50,17 @@ const fs=require('node:fs/promises'),path=require('node:path'),http=require('nod
  async function prepare(page,index){
   const forms=page.locator('[data-lead-form]'),form=forms.nth(index);
   await form.evaluate(el=>{const dialog=el.closest('dialog');if(dialog&&!dialog.open)dialog.showModal();const project=el.querySelector('[name=project]');if(project&&!project.value)project.value='Тестовая работа / подарок';const trigger=el.querySelector('[name=trigger]');if(el.dataset.leadForm==='callback-popup'&&trigger&&!trigger.value)trigger.value='time-on-site';});
-  if(await form.evaluate(el=>el.hasAttribute('data-inline-estimate')))await form.locator('input[type=radio][name=detail]').first().check();
+  const inline=await form.evaluate(el=>el.hasAttribute('data-inline-estimate'));
   if(await form.getAttribute('data-lead-form')==='quiz'){
    for(let n=0;n<12;n++){
     if(await form.locator('[type=submit]').isVisible())break;
     const step=form.locator('[data-step]:visible');
+    if(inline){
+     const current=form.locator('[data-step="'+n+'"]');
+     await current.locator('label').first().click();
+     await current.waitFor({state:'hidden'});
+     continue;
+    }
     for(const group of await step.locator('input[type=radio][required]').evaluateAll(nodes=>[...new Set(nodes.map(n=>n.name))]))await step.locator('input[type=radio]').filter({visible:true}).evaluateAll((nodes,name)=>{const first=nodes.find(n=>n.name===name);first.checked=true;first.dispatchEvent(new Event('change',{bubbles:true}));},group);
     for(const field of await step.locator('input[required]:not([type=radio]):not([type=checkbox])').all())await field.fill((await field.getAttribute('name'))==='size'?'3':'Тест');
     const next=form.locator('.quiz-next-button');if(await next.isDisabled())throw Error('Quiz cannot advance');await next.click();

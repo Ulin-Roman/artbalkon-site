@@ -81,14 +81,16 @@ jobs:
              for(let step=0;step<4;step++){
               const radios=p.locator('#quiz fieldset:not([hidden]) input[type="radio"]');
               for(let i=0;i<await radios.count();i++){
-               await radios.nth(i).check();
+               // Inspect each preview without advancing until the final choice.
+               await radios.nth(i).evaluate(input=>{input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));});
                const photo=p.locator('[data-estimate-preview]:not([hidden]) [data-estimate-image]');
                await photo.evaluate(i=>i.decode());
                const data=await photo.evaluate(i=>{const r=i.getBoundingClientRect();return {src:i.currentSrc,naturalWidth:i.naturalWidth,naturalHeight:i.naturalHeight,width:r.width,height:r.height,srcset:i.srcset,sizes:i.sizes}});
                notes.push({viewportWidth:width,dpr,step,...data});
                if(!data.naturalWidth||!data.width||!data.height)failures.push({width,dpr,step,photo:data});
               }
-              await p.locator('#quiz .quiz-next-button').click();
+              await radios.last().click();
+              await p.locator('#quiz [data-step="'+(step+1)+'"]').waitFor({state:'visible'});
              }
              await p.locator('#quiz [data-estimate-stage="contact"]').waitFor({state:'visible'});
             }catch(error){failures.push({width,dpr,quiz:String(error)});}finally{await c.close();}

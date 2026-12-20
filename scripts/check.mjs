@@ -164,7 +164,7 @@ for(const [label,html] of inlineEstimatePages){
  assert.ok(form.includes('id="step-count-inline"')&&form.includes('Шаг 1 из '+stages.length),label+': show the initial step count');
  const buttons=[...form.matchAll(/<button\b([^>]*)>/g)].map(([,tag])=>estimateAttributes(tag));
  assert.ok(buttons.find(button=>button.class?.split(/\s+/).includes('back-button'))?.disabled,label+': disable back on the first step');
- const initialNext=buttons.find(button=>button.class?.split(/\s+/).includes('quiz-next-button'));assert.ok(initialNext&&!initialNext.disabled,label+': the first selected answer enables Next');
+ assert.doesNotMatch(form,/quiz-next-button|>Далее/u,label+': inline answers advance without a separate button');
  const submit=buttons.filter(button=>button.type==='submit');
  assert.equal(submit.length,1,label+': one final submit action');
  assert.ok(submit[0].hidden,label+': wait until the contact step before submitting');
