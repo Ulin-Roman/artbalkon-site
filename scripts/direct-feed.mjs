@@ -36,12 +36,13 @@ export async function renderDirectFeed({origin=company.origin,now=new Date()}={}
   const price=service.heroPrice?Number(service.heroPrice.replace(/\D/g,'')):prices[service.price];
   if(price!=null&&!(price>0))throw Error(`Invalid feed price: ${slug}`);
   const unit=service.heroPrice?(service.heroPriceUnit||''):'/м²';
-  const priceText=showHeroPrices&&price!=null?` Цена от ${price.toLocaleString('ru-RU')} ₽${unit}.`:'';
+  const isHome=slug==='balkon-pod-klyuch';
+  const priceText=!isHome&&showHeroPrices&&price!=null?` Цена от ${price.toLocaleString('ru-RU')} ₽${unit}.`:'';
   const copy=directFeedDescriptions[slug];
   if(!copy)throw Error(`Missing advertising description: ${slug}`);
   const description=copy+priceText;
   if(description.length>81)throw Error(`Advertising description exceeds 81 characters: ${slug}`);
-  return {id,category,title,url:slug==='balkon-pod-klyuch'?`${root}/`:`${root}/${slug}/`,pictures:photos.map(photo=>photo.picture),description};
+  return {id,category,title,url:isHome?`${root}/`:`${root}/${slug}/`,pictures:photos.map(photo=>photo.picture),description};
  }));
  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(now);
  const offers=entries.map(e=>`      <offer id="${e.id}" available="true">
