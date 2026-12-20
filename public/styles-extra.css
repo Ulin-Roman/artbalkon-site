@@ -4996,12 +4996,14 @@ main .landing-hero .landing-copy-main>p.hero-description.explanatory-subtitle{fo
 
 /* Keep the email action outside the phone link replaced by Callibri. */
 .phone-pair{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;flex-shrink:0}
-body a.phone-mail{display:block;width:fit-content;max-width:100%;margin:0;padding:2px 0;color:inherit;font-size:15px;font-weight:500;line-height:1.4;letter-spacing:normal;white-space:nowrap;text-decoration:none}
-body a.phone-mail:hover{opacity:.82;text-decoration:none}
+body a.phone-mail{display:block;width:fit-content;max-width:100%;margin:0;padding:2px 0;font-size:15px;font-weight:500;line-height:1.4;letter-spacing:normal;white-space:nowrap}
+body a.phone-mail,.footer-grid a.phone-mail{color:var(--ink);text-decoration:none}
+body a.phone-mail:hover,.footer-grid a.phone-mail:hover,.contact-location-detail a[href^="tel:"]:hover{color:var(--teal);text-decoration:none}
 body a.phone-mail:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-.mobile-menu-contact .phone-mail,.retention-direct-call .phone-pair .phone-mail{font-size:14px;color:var(--teal)}
-.final-links .big-phone + .phone-mail{font-size:17px;margin-bottom:8px}
-.contact-location-detail a.phone-mail{margin-inline:auto;color:var(--teal);font-size:16px}
+.mobile-menu-contact .phone-mail,.retention-direct-call .phone-pair .phone-mail{font-size:14px}
+.final-links .big-phone + .phone-mail{font-size:17px;margin-bottom:8px;color:#fff}
+.final-links .big-phone + .phone-mail:hover{color:#86d9d4}
+.contact-location-detail a.phone-mail{margin-inline:auto;font-size:16px}
 .footer-grid a.phone-mail{margin-bottom:6px}
 .thank-you .phone-mail{margin-inline:auto}
 @media(max-width:900px){.quiz-phone + a.phone-mail{display:none}}
