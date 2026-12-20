@@ -81,7 +81,7 @@ try{
      const root=document.querySelector('.landing-hero');
      const box=selector=>root.querySelector(selector).getBoundingClientRect();
      const rows=[...root.querySelectorAll('.hero-benefits > li')];
-     const description=box('.hero-description'),list=box('.hero-benefits'),cta=box('[data-quiz-open]');
+     const list=box('.hero-benefits'),cta=box('[data-quiz-open]');
      const photo=box('.landing-photo'),heading=box('h1'),ratings=box('.hero-rating-badges');
      const header=document.querySelector('.site-header .header-inner').getBoundingClientRect();
      const grid=box('.landing-grid');
@@ -98,8 +98,8 @@ try{
       offGrid,aligned:Math.abs(header.left-grid.left)<1 && Math.abs(header.right-grid.right)<1,
       count:rows.length,
       checks:rows.every(li=>li.clientHeight && parseFloat(getComputedStyle(li,'::before').borderLeftWidth)>0),
-      ordered:description.height>0 && description.bottom<=list.top && list.bottom<=cta.top && cta.bottom<=ratings.top,
-      clear:!root.querySelector('.landing-price,.landing-utp'),
+      ordered:heading.height>0 && heading.bottom<=list.top && list.bottom<=cta.top && cta.bottom<=ratings.top,
+      clear:!root.querySelector('.hero-description,.landing-price,.landing-utp'),
       fits:document.documentElement.scrollWidth<=document.documentElement.clientWidth,
       mobile:innerWidth>640 || ((!badge||badge.bottom<=heading.top) &&
        (stacked?photo.bottom<=heading.top:ratings.bottom<=photo.bottom+1))
@@ -389,6 +389,8 @@ async function checkQuizInvitations(context){
     };
     assert.equal(await form.locator('.quiz-next-button').count(),0);
     await shown('object',1);
+    const chosen=form.locator('input[type="radio"]:checked');
+    assert.equal(await chosen.count(),0);
     await stage('object').locator('label').first().click();
     await shown('goal',2);
     await back.click();
@@ -397,6 +399,13 @@ async function checkQuizInvitations(context){
     await shown('goal',2);
     await stage('goal').locator('label').nth(1).click();
     await shown('timing',3);
+    assert.equal(await stage('timing').locator('input:checked').count(),0);
+    await stage('timing').locator('input').nth(1).press('Space');
+    await shown('gift',4);
+    assert.equal(await stage('gift').locator('input:checked').count(),0);
+    await back.click();
+    await shown('timing',3);
+    assert.equal(await stage('timing').locator('input:checked').inputValue(),'В течение недели');
     await stage('timing').locator('input:checked').press('Enter');
     await shown('gift',4);
     await stage('gift').locator('label').last().click();
@@ -408,6 +417,9 @@ async function checkQuizInvitations(context){
     await shown('gift',4);
     await stage('gift').locator('input:checked').press('Space');
     await shown('contact',5);
+    await form.evaluate(el=>el.reset());
+    await shown('object',1);
+    assert.equal(await chosen.count(),0);
    }
    await button.click();
   }
