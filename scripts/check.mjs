@@ -130,7 +130,7 @@ for(const [label,html] of inlineEstimatePages){
  assert.equal(formAttributes['data-lead-form'],'quiz',label+': preserve the lead endpoint contract');
  const knownObject=/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bname="object")[^>]*>/.test(form);
  const stages=[...form.matchAll(/<fieldset\b([^>]*)>([\s\S]*?)<\/fieldset>/g)].map(([,tag,body])=>({attributes:estimateAttributes(tag),body}));
- for(const stage of stages.slice(0,-1)){const radios=[...stage.body.matchAll(/<input\b([^>]*)>/g)].map(([,tag])=>estimateAttributes(tag)).filter(input=>input.type==='radio');assert.ok(radios.length,label+': answer choices are present');assert.deepEqual(radios.filter(input=>input.checked),[radios[0]],label+': default to only the first choice in every step');}
+ for(const stage of stages.slice(0,-1)){const radios=[...stage.body.matchAll(/<input\b([^>]*)>/g)].map(([,tag])=>estimateAttributes(tag)).filter(input=>input.type==='radio');assert.ok(radios.length,label+': answer choices are present');assert.ok(radios.every(input=>!input.checked),label+': start each calculation step without a selected answer');}
  const expectedStages=[...knownObject?[]:['object'],'goal','timing','gift','contact'];
  assert.equal(Number(formAttributes['data-total-steps']),expectedStages.length,label+': known objects shorten the quiz');
  assert.deepEqual(stages.map(stage=>stage.attributes['data-estimate-stage']),expectedStages,label+': preserve the ordered calculation stages');
