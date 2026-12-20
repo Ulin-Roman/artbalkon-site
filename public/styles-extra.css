@@ -2411,8 +2411,33 @@ main .eyebrow{display:none!important}
 .header-cta .button-icon{width:15px;height:15px}
 .header-contact .phone,
 .mobile-menu-phone{display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.site-header .header-contact .phone{min-height:32px}
-.phone-link-icon{width:15px;height:15px;color:var(--teal)}
+/* Two lines stay clickable even when the tracking script rewrites the link. */
+.header-direct{position:relative;display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;color:var(--ink)}
+.header-phone-line{display:inline-flex;align-items:center;gap:4px}
+.header-direct .header-phone-icon{width:18px;height:18px;pointer-events:none}
+.header-direct a{position:static;line-height:1.25;font-weight:700}
+.header-direct a::after{content:"";position:absolute;inset:0}
+.header-direct a:focus-visible::after{outline:2px solid var(--teal);outline-offset:3px}
+.header-hours{font-size:12px;line-height:1.3;font-weight:500;letter-spacing:-.015em;color:var(--muted);pointer-events:none}
+.header-direct:hover .header-phone-line,.header-direct:focus-within .header-phone-line{color:var(--teal)}
+@media(max-width:1450px){
+ .site-header .header-direct .header-phone-icon{width:16px;height:16px}
+ .site-header .header-hours{font-size:11px}
+}
+@media(max-width:1200px){
+ .site-header .header-phone-line{gap:3px}
+ .site-header .header-direct .header-phone-icon{width:14px;height:14px}
+ .site-header .header-hours{font-size:10px}
+}
+@media(max-width:480px){
+ .site-header .header-direct .header-phone-icon{width:13px;height:13px}
+ .site-header .header-hours{font-size:9px}
+}
+@media(max-width:360px){
+ .site-header .header-phone-line{gap:2px}
+ .site-header .header-direct .header-phone-icon{width:12px;height:12px}
+ .site-header .header-hours{font-size:8.5px}
+}
 
 .landing-trust .trust-item{
  display:grid;
@@ -2614,12 +2639,6 @@ main .eyebrow{display:none!important}
  }
 }
 
-/* Give both header phone actions clear, unambiguous icon contrast. */
-.header-contact .phone .phone-link-icon,
-.mobile-menu-phone .phone-link-icon{
- color:var(--ink);
- stroke:var(--ink);
-}
 .header-cta .button-icon{
  color:#fff;
  stroke:#fff;
@@ -2798,10 +2817,6 @@ body{min-width:0;max-width:100%}
 }
 
 /* Mobile header must fit on one line, including 401–480px devices. */
-@media(max-width:640px){
- .header-contact .phone .phone-link-icon:not(.phone-status-dot),
- .mobile-menu-phone .phone-link-icon:not(.phone-status-dot){display:none}
-}
 @media(max-width:480px){
  .header-inner{min-width:0;gap:5px}
  .header-inner>.brand{width:104px;flex:0 0 104px}
@@ -3666,7 +3681,7 @@ p{ text-wrap:pretty }
  .site-header .menu-toggle{flex:0 0 28px;width:28px;min-width:28px}
 }
 
-/* Fit the status dot beside the number without resizing narrow-header controls. */
+/* Keep the phone and messengers in one row on narrow screens. */
 @media(max-width:374px){
  .site-header .header-inner,.site-header .header-contact{gap:2px}
 }
@@ -4080,12 +4095,6 @@ main > .social-subscribe,
 @media(max-width:1100px){.finish-calc-layout{grid-template-columns:minmax(0,1fr) 260px;gap:20px}.finish-calc-groups{grid-template-columns:repeat(2,minmax(0,1fr))}.finish-calc-group[data-calc-group=walls],.finish-calc-group[data-calc-group=ceiling],.finish-calc-group[data-calc-group=floor]{grid-column:span 2}.finish-calc-result{padding:20px 0}.finish-calc-topline{grid-template-columns:minmax(0,1fr)}.finish-calc-preview{align-self:start;position:sticky;top:110px}}
 @media(max-width:700px){.finish-calc-layout{grid-template-columns:minmax(0,1fr)}.finish-calc-preview{position:static;grid-row:1;align-self:auto;padding:0}.finish-calc-scene{height:auto;width:100%;margin:0 auto}.finish-calc-dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}.finish-calc-groups{gap:10px}.finish-calc-group{padding-inline:8px}.finish-calc-group-head{left:9px;font-size:10px}.finish-calc-swatch{width:40px;height:40px}.finish-calc-option{font-size:10px;padding:6px 2px}.finish-calc-intro{font-size:14px}.finish-calc-result .button{font-size:14px}}
 .finish-calc-switch span{pointer-events:none}.finish-calc-switch input,.finish-calc-option input{z-index:1}
-
-/* Phone indicator follows Moscow time, with a steady gray night state. */
-a[data-phone-status]::before{content:"";display:inline-block;width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#9ca3af;opacity:1}
-a[data-phone-status].is-active::before{background:#22c55e;animation:phone-status-blink 1.4s ease-in-out infinite}
-@keyframes phone-status-blink{0%,100%{opacity:1}50%{opacity:.35}}
-@media(prefers-reduced-motion:reduce){a[data-phone-status].is-active::before{animation:none}}
 
 /* Keep the label outside the number replaced by Callibri. The entire block remains clickable. */
 .quiz-phone{position:relative}

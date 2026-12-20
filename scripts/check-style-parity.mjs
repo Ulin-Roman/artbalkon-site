@@ -112,7 +112,7 @@ try{
     const links=Array.from(document.querySelectorAll('a[href^="tel:"]')).filter(a=>!a.closest('.site-header'));
     if(!links.length||links.length!==document.querySelectorAll('a.phone-mail').length)return 'count';
     for(const phone of links){
-     const email=(phone.closest('.quiz-phone')||phone).nextElementSibling;
+     const email=(phone.closest('.quiz-phone,.header-direct')||phone).nextElementSibling;
      const where=phone.className||phone.parentElement.parentElement.className;
      if(!email?.matches('a.phone-mail[href="mailto:balkonart@yandex.ru"]')||email.textContent!=='balkonart@yandex.ru')return 'link '+where;
      if(getComputedStyle(email).textDecorationLine!=='none')return 'decoration '+where;
@@ -176,8 +176,12 @@ try{
        const phone=header.querySelector('.header-contact .phone').getBoundingClientRect();
        const messages=header.querySelector('.header-messengers').getBoundingClientRect();
        const contact=header.querySelector('.header-contact').getBoundingClientRect();
-       const phoneFits=phone.width>0&&phone.top>=r.top-1&&phone.bottom<=r.bottom+1&&
-        phone.left>=contact.left-1&&phone.right<=messages.left+1&&messages.right<=contact.right+1;
+       const handset=header.querySelector('.header-phone-icon').getBoundingClientRect();
+       const hours=header.querySelector('.header-hours').getBoundingClientRect();
+       const phoneFits=phone.width>0&&phone.top>=r.top-1&&handset.width>=12&&handset.left>=contact.left-1&&
+        handset.right<=phone.left&&hours.height>0&&hours.top>=phone.bottom-1&&hours.bottom<=r.bottom+1&&
+        hours.left>=contact.left-1&&Math.abs(hours.right-phone.right)<1&&
+        phone.right<=messages.left+1&&messages.right<=contact.right+1;
        return {width:r.width,expected,aligned,fits,menuFits,phoneFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
       });
       if(!metrics.aligned||!metrics.fits||!metrics.menuFits||!metrics.phoneFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
@@ -270,11 +274,15 @@ async function checkInteractions(browser){
     const invalid=links.filter(a=>a.textContent.replace(/\D/g,'')!==a.href.replace(/\D/g,'')||a.dataset.event!=='phone_click');
     const labels=[...document.querySelectorAll('.quiz-phone')];
     const invalidLabels=labels.filter(label=>!label.querySelector('strong > a[href^="tel:"]')||!label.textContent.includes('Или просто позвоните'));
-    const status=links.filter(a=>a.hasAttribute('data-phone-status')&&getComputedStyle(a,'::before').width==='10px');
-    return {count:links.length,invalid:invalid.length,labels:labels.length,invalidLabels:invalidLabels.length,status:status.length};
+    const phones=links.filter(a=>{
+     const block=a.closest('.header-direct');
+     return block?.querySelector('svg.header-phone-icon path')&&
+      block.querySelector('.header-hours')?.textContent==='Ежедневно с 9:00 до 21:00'&&!a.hasAttribute('data-phone-status');
+    });
+    return {count:links.length,invalid:invalid.length,labels:labels.length,invalidLabels:invalidLabels.length,withHours:phones.length};
    });
    const initialPhones=await checkPhones();
-   assert.deepEqual(initialPhones,{count:info.phones.length,invalid:0,labels:path==='/'?1:2,invalidLabels:0,status:2});
+   assert.deepEqual(initialPhones,{count:info.phones.length,invalid:0,labels:path==='/'?1:2,invalidLabels:0,withHours:2});
    // Reproduce a tracker replacing all the contents of the matched anchors, without placing a call.
    const swapped=await p.evaluate(original=>{
     const targets=document.querySelectorAll('a[href="'+original+'"]');
