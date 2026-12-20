@@ -24,7 +24,7 @@ test('service page omits the already known service and uses three steps',()=>{co
 test('furniture quiz supports balconies and loggias',()=>{const markup=quiz(services.find(s=>s.slug==='mebel-dlya-balkona'));assert.match(markup,/Где нужна встроенная мебель/);assert.doesNotMatch(markup,/type="hidden" name="object"/);assert.match(markup,/value="Балкон"/);assert.match(markup,/value="Лоджия"/);for(const object of ['Балкон','Лоджия'])assert.equal(validateLead({...valid(),object,service:'Мебель для балконов и лоджий'}).object,object);});
 test('project consultation keeps the project context',()=>{const markup=quizModal(projects[0]);assert.match(markup,/Получите\s+<br>консультацию/);assert.match(markup,/type="hidden" name="service" value="Утепление и отделка"/);assert.match(markup,/data-total-steps="2"/);});
 
-test('consultations start with the first answer and consent checked while contacts remain empty',()=>{
+test('consultations start with no answers, checked consent and empty contacts',()=>{
  const contexts=[['general',quiz()],['home modal',quizModal(null,{withGlazingChoice:true})],['project modal',quizModal(projects[0])],...services.flatMap(service=>[[service.slug,quiz(service,{withGift:service.slug==='holodnoe-osteklenie'})],[service.slug+' modal',quizModal(service)]])];
  for(const [label,markup] of contexts){
   const inputs=[...markup.matchAll(/<input\b([^>]*)>/g)].map(([,tag])=>Object.fromEntries([...tag.matchAll(/(?:^|\s)([\w:-]+)(?:="([^"]*)")?/g)].map(([,key,value])=>[key,value===undefined?true:value])));
@@ -33,7 +33,7 @@ test('consultations start with the first answer and consent checked while contac
   for(const name of names){
    const group=radios.filter(input=>input.name===name);
    assert.ok(group.every(input=>input.required),label+': '+name+' remains required');
-   assert.deepEqual(group.filter(input=>input.checked),[group[0]],label+': only the first '+name+' answer is selected');
+   assert.ok(group.every(input=>!input.checked),label+': no default answer for '+name);
   }
   const consent=inputs.filter(input=>input.name==='consent');
   assert.equal(consent.length,1,label+': one consent control');
@@ -228,7 +228,7 @@ test('service routes retain their previous consultation questions and valid lead
   if(withGift){
    assert.deepEqual(gifts,['Светильник и розетки','Тёплый пол','Потолочная сушилка','Подарочная карта'],label+': offer all four accepted gifts');
    assert.ok(fields('gift').every(input=>input.type==='radio'&&input.required),label+': preserve required gift choices');
-   assert.deepEqual(fields('gift').filter(input=>input.checked),[fields('gift')[0]],label+': default to the first gift');
+   assert.ok(fields('gift').every(input=>!input.checked),label+': no preselected gift');
    assert.match(block,/>Электрика<\/span>/,label+': use the promotional display label');
    const steps=[...block.matchAll(/<fieldset\b[^>]*>([\s\S]*?)<\/fieldset>/g)].map(([,body])=>inputsIn(body));
    assert.equal(steps.length,4,label+': four separate steps');

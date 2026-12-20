@@ -371,11 +371,11 @@ import {promotionMonth} from './promotion-month.mjs';
      if(radio.checked&&steps[step].contains(radio))advance();
     },280);
    });
-   form.addEventListener('reset',()=>{
-    clearTimeout(pendingStep);
-    requestAnimationFrame(()=>showStep(0,false));
-   });
   }
+  form.addEventListener('reset',()=>{
+   clearTimeout(pendingStep);
+   requestAnimationFrame(()=>showStep(0,false));
+  });
   showStep(0,false);
  });
  const modalQuiz=quizDialog?.querySelector('[data-lead-form="quiz"]');
@@ -428,7 +428,11 @@ import {promotionMonth} from './promotion-month.mjs';
  });
  const context=document.modelContext;
  const serviceOptions=quiz?[...quiz.querySelectorAll('input[type="radio"][name="service"]')]:[];
- if(context?.registerTool&&serviceOptions.length&&primaryQuizController){const lifecycle=new AbortController();const serviceValues=serviceOptions.map(el=>el.value);try{Promise.resolve(context.registerTool({name:'start_balcony_calculation',description:'Открывает расчёт и выбирает необходимую работу. Не отправляет заявку.',inputSchema:{type:'object',properties:{service:{type:'string',enum:serviceValues}},required:['service'],additionalProperties:false},annotations:{readOnlyHint:false},execute(input){const option=serviceOptions.find(el=>el.value===input?.service);if(!option)throw Error('Неизвестная услуга');option.checked=true;primaryQuizController.begin();openQuiz(false);const optionStep=primaryQuizController.steps.findIndex(item=>item.contains(option));primaryQuizController.showStep(Math.min(primaryQuizController.lastStep,optionStep+1));return {service:option.value,step:primaryQuizController.currentStep()+1,totalSteps:primaryQuizController.steps.length,submitted:false};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});}
+ if(context?.registerTool&&serviceOptions.length&&primaryQuizController){const lifecycle=new AbortController();const serviceValues=serviceOptions.map(el=>el.value);try{Promise.resolve(context.registerTool({name:'start_balcony_calculation',description:'Открывает расчёт и выбирает необходимую работу. Не отправляет заявку.',inputSchema:{type:'object',properties:{service:{type:'string',enum:serviceValues}},required:['service'],additionalProperties:false},annotations:{readOnlyHint:false},execute(input){const option=serviceOptions.find(el=>el.value===input?.service);if(!option)throw Error('Неизвестная услуга');option.checked=true;primaryQuizController.begin();openQuiz(false);
+  // An explicit service choice must not skip an unanswered object question.
+  const unanswered=primaryQuizController.steps.findIndex(step=>step.querySelector('input[type="radio"][required]:invalid'));
+  primaryQuizController.showStep(unanswered<0?primaryQuizController.lastStep:unanswered);
+  return {service:option.value,step:primaryQuizController.currentStep()+1,totalSteps:primaryQuizController.steps.length,submitted:false};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});}
 
  const giftDialog=$('#gift-modal'),giftLead=$('#gift-lead-modal');
  // The static gift and its click handler are usable while the hero loads.
