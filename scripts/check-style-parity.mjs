@@ -144,9 +144,9 @@ try{
      const box=inputs[0];
      if(inputs.length!==1||!box.required||!box.defaultChecked||!box.checked||box.disabled)return false;
      const style=getComputedStyle(box);
-     if(style.appearance!=='none'||style.backgroundColor!=='rgb(255, 255, 255)'||style.color!=='rgb(51, 51, 51)'||style.borderTopColor!=='rgb(119, 119, 119)')return false;
+     if(style.appearance!=='none'||style.backgroundColor!=='rgb(119, 119, 119)'||style.color!=='rgb(255, 255, 255)'||style.borderTopColor!==style.backgroundColor)return false;
      box.click();
-     const invalid=!box.checked&&box.validity.valueMissing&&!box.checkValidity();
+     const invalid=!box.checked&&box.validity.valueMissing&&!box.checkValidity()&&getComputedStyle(box).backgroundColor==='rgb(255, 255, 255)';
      form.reset();
      return invalid&&box.checked;
     }));
@@ -238,6 +238,20 @@ async function checkConsultation(form){
  assert.equal(await form.locator('input[type="radio"]:checked').count(),0);
  assert.equal(await back.isVisible(),false);
  assert(await form.locator('input[name="consent"]').isChecked());
+}
+
+async function checkFieldFocus(control){
+ const actual=await control.evaluate(el=>{
+  el.focus({preventScroll:true});
+  const frame=el.closest('.retention-phone-field')||el;
+  const css=getComputedStyle(frame),input=getComputedStyle(el);
+  return {
+   focused:document.activeElement===el,border:css.border,outline:css.outlineStyle,shadow:css.boxShadow,
+   single:frame===el||(input.borderWidth==='0px'&&input.outlineStyle==='none'&&input.boxShadow==='none')
+  };
+ });
+ assert.deepEqual(actual,{focused:true,border:'1px solid rgb(0, 119, 126)',outline:'none',shadow:'none',single:true},
+  'Expected a single thin focus border on '+control+' '+JSON.stringify(actual));
 }
 
 // Exercise the actual bundle with local assets only. Never contact tracking or lead services.
@@ -341,7 +355,12 @@ async function checkInteractions(browser){
    if(path!=='/')await checkConsultation(p.locator('#quiz form[data-lead-form="quiz"]'));
    await p.locator('[data-callback-open]').first().evaluate(el=>el.click());
    assert.equal(await p.locator('#callback-modal input[type=tel]').isVisible(),true);
+   await checkFieldFocus(p.locator('#callback-modal .field input[name=name]'));
+   await checkFieldFocus(p.locator('#callback-modal .field input[name=phone]'));
    await p.keyboard.press('Escape');
+   const dimensions=await p.locator('.finish-calc-dimensions :is(input,select)').all();
+   assert(dimensions.length>=2);
+   for(const field of dimensions)await checkFieldFocus(field);
    const summary=async()=>{
     await p.locator('[data-calc-request]').click();
     const value=await p.locator('[data-calc-lead] [name=calculation]').inputValue();
@@ -355,6 +374,8 @@ async function checkInteractions(browser){
    // Intercept this synthetic submission locally. The context rejects all other POSTs.
    await p.route('https://interaction.test/disabled',route=>route.fulfill({json:{ok:true,mode:'preview'}}));
    const form=p.locator('form[data-lead-form="contact"]');
+   await checkFieldFocus(form.locator('.field input[name=name]'));
+   await checkFieldFocus(form.locator('.field input[name=phone]'));
    await form.locator('[name="name"]').fill('Тест формы');
    await form.locator('[name="phone"]').fill('+7 (999) 000-00-00');
    await form.evaluate(el=>el.requestSubmit());
@@ -374,6 +395,10 @@ async function checkInteractions(browser){
    assert.deepEqual(await appearance(officeMail),[hovered[0],'none']);
    await p.mouse.move(1,1);await settled(officeMail);
    assert.deepEqual(await appearance(officeMail),[idle[0],'none']);
+   const retention=p.locator('#retention-modal');
+   await retention.evaluate(dialog=>dialog.showModal());
+   await checkFieldFocus(retention.locator('.retention-phone-field input'));
+   await retention.evaluate(dialog=>dialog.close());
    assert.deepEqual(errors,[]);
    console.log('Interaction pass '+path+' '+width+'px: '+cases.length+' cases, '+initial+' active elements, '+info.hidden+' deferred, '+info.phones.length+' phone links');
    await p.close();
@@ -466,6 +491,7 @@ async function checkQuizInvitations(context){
   const submit=mini.locator('[type=submit]'),consentBox=mini.locator('[name=consent]');
   assert(await submit.isDisabled());
   assert(await consentBox.isChecked());
+  await checkFieldFocus(mini.locator('input[type=tel]'));
   await mini.locator('[name=phone]').fill('+7 (999) 000-00-00');
   await consentBox.uncheck();
   assert(await submit.isDisabled());
@@ -520,6 +546,7 @@ async function checkQuizInvitations(context){
   assert.equal(await form.locator('[name="name"]').count(),0);
   const phone=stage('contact').locator('input[name=phone]');
   assert(await phone.evaluate(el=>el===document.activeElement&&Math.abs(el.getBoundingClientRect().width-el.closest('.field-row').getBoundingClientRect().width)<1));
+  await checkFieldFocus(phone);
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
   assert(await form.locator('[name=consent]').isChecked());
   const consent=form.locator('[name=consent]');
