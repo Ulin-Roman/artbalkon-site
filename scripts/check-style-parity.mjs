@@ -94,6 +94,22 @@ try{
     });
     assert.deepEqual(hero,{count:3,checks:true,ordered:true,clear:true,fits:true,mobile:true},'Home benefits at '+width+'px: '+JSON.stringify(hero));
    }
+   const badEmail=await pages[1].evaluate(()=>{
+    const links=Array.from(document.querySelectorAll('a[href^="tel:"]'));
+    if(!links.length||links.length!==document.querySelectorAll('a.contact-email').length)return 'count';
+    for(const phone of links){
+     const email=(phone.closest('.quiz-call')||phone).nextElementSibling;
+     const where=phone.className||phone.parentElement.parentElement.className;
+     if(!email?.matches('a.contact-email[href="mailto:balkonart@yandex.ru"]')||email.textContent!=='balkonart@yandex.ru')return 'link '+where;
+     if(!phone.getClientRects().length||phone.closest('.mobile-menu'))continue;
+     email.scrollIntoView({block:'center',behavior:'instant'});
+     const r=email.getBoundingClientRect(),p=phone.getBoundingClientRect();
+     if(!r.width||r.top<p.bottom-1||r.right>innerWidth+1||r.left< -1)return 'placement '+where+' '+JSON.stringify([p.bottom,r.top,r.left,r.right]);
+     if(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('a')!==email)return 'hit area '+where;
+    }
+    return '';
+   });
+   assert.equal(badEmail,'',file+' '+width+'px email: '+badEmail);
    if(width===1280){
     const hit=await pages[1].evaluate(()=>{
      for(const label of document.querySelectorAll('.quiz-phone')){
@@ -113,12 +129,14 @@ try{
      const box=inputs[0];
      if(inputs.length!==1||!box.required||!box.defaultChecked||!box.checked||box.disabled)return false;
      box.click();
-     return !box.checked&&box.validity.valueMissing&&!box.checkValidity();
+     const invalid=!box.checked&&box.validity.valueMissing&&!box.checkValidity();
+     form.reset();
+     return invalid&&box.checked;
     }));
     assert.ok(forms.length&&forms.every(Boolean),file+' consent must start checked, remain editable and be required');
     consentCount+=forms.length;
     if(file==='index.html'){
-     const sizes=[320,360,375,390,412,430,480,540,640,768,820,899,900,901,930,931,960,961,980,1000,1024,1025,1100,1101,1200,1201,1280,1331,1332,1348,1366,1440,1450,1451,1536,1920];
+     const sizes=[320,350,360,361,374,375,390,412,430,480,540,640,768,820,899,900,901,930,931,960,961,980,1000,1024,1025,1100,1101,1200,1201,1280,1331,1332,1348,1366,1440,1450,1451,1536,1920];
      const failures=[];
      for(const viewport of sizes){
       await pages[1].setViewportSize({width:viewport,height:900});
@@ -128,15 +146,21 @@ try{
        await document.fonts.ready;
        const r=header.getBoundingClientRect();
        const items=Array.from(header.children,el=>el.getBoundingClientRect()).filter(b=>b.width).sort((a,b)=>a.left-b.left);
-       const expected=Math.min(1220,document.documentElement.clientWidth-2*Math.min(60,Math.max(16,innerWidth*.042)));
+       const expected=Math.min(1392,document.documentElement.clientWidth*.92);
        const fits=items.every((b,i)=>b.left>=r.left-1&&b.right<=r.right+1&&(!i||b.left>=items[i-1].right-1));
        const menuFits=Array.from(header.querySelectorAll('.desktop-nav .nav-service-group')).every(group=>{
         const rect=group.getBoundingClientRect();
         return !rect.width||Array.from(group.children).every(el=>el.getBoundingClientRect().right<=rect.right+1);
        });
-       return {width:r.width,expected,fits,menuFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
+       const mail=header.querySelector('.header-contact .contact-email').getBoundingClientRect();
+       const phone=header.querySelector('.header-contact .phone').getBoundingClientRect();
+       const messages=header.querySelector('.header-messengers').getBoundingClientRect();
+       const contact=header.querySelector('.header-contact').getBoundingClientRect();
+       const mailFits=phone.width>0&&mail.width>0&&mail.top>=phone.bottom-1&&mail.bottom<=r.bottom+1&&
+        mail.left>=contact.left-1&&mail.right<=contact.right+1&&messages.right<=contact.right+1;
+       return {width:r.width,expected,fits,menuFits,mailFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
       });
-      if(!metrics.fits||!metrics.menuFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
+      if(!metrics.fits||!metrics.menuFits||!metrics.mailFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
      }
      assert.deepEqual(failures,[],'Header geometry '+JSON.stringify(failures));
      console.log('Header widths and alignment verified: '+sizes.length);
@@ -199,10 +223,11 @@ async function checkInteractions(browser){
     const labels=[...document.querySelectorAll('.quiz-phone')];
     const invalidLabels=labels.filter(label=>!label.querySelector('strong > a[href^="tel:"]')||!label.textContent.includes('Или просто позвоните'));
     const status=links.filter(a=>a.hasAttribute('data-phone-status')&&getComputedStyle(a,'::before').width==='10px');
-    return {count:links.length,invalid:invalid.length,labels:labels.length,invalidLabels:invalidLabels.length,status:status.length};
+    const emails=document.querySelectorAll('a.contact-email[href="mailto:balkonart@yandex.ru"]').length;
+    return {count:links.length,emails,invalid:invalid.length,labels:labels.length,invalidLabels:invalidLabels.length,status:status.length};
    });
    const initialPhones=await checkPhones();
-   assert.deepEqual(initialPhones,{count:info.phones.length,invalid:0,labels:path==='/'?1:2,invalidLabels:0,status:2});
+   assert.deepEqual(initialPhones,{count:info.phones.length,emails:info.phones.length,invalid:0,labels:path==='/'?1:2,invalidLabels:0,status:2});
    // Reproduce a tracker replacing all the contents of the matched anchors, without placing a call.
    const swapped=await p.evaluate(original=>{
     const targets=document.querySelectorAll('a[href="'+original+'"]');
@@ -261,6 +286,14 @@ async function checkInteractions(browser){
    await p.locator('[data-calc-controls] input[name=walls]:not(:checked)').first().evaluate(el=>el.click());
    assert.notEqual(await summary(),old);
    assert.deepEqual(await checkPhones(),initialPhones);
+   // Intercept this synthetic submission locally. The context rejects all other POSTs.
+   await p.route('https://interaction.test/disabled',route=>route.fulfill({json:{ok:true,mode:'preview'}}));
+   const form=p.locator('form[data-lead-form="contact"]');
+   await form.locator('[name="name"]').fill('Тест формы');
+   await form.locator('[name="phone"]').fill('+7 (999) 000-00-00');
+   await form.evaluate(el=>el.requestSubmit());
+   await form.locator('.thank-you a[href="mailto:balkonart@yandex.ru"]').waitFor({state:'attached'});
+   assert.equal(await form.locator('.thank-you a[href^="tel:"]').getAttribute('href'),'tel:+74950000001');
    assert.deepEqual(errors,[]);
    console.log('Interaction pass '+path+' '+width+'px: '+cases.length+' cases, '+initial+' active elements, '+info.hidden+' deferred, '+info.phones.length+' phone links');
    await p.close();
