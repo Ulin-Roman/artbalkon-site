@@ -108,7 +108,8 @@ const headerNavigationMarkup=items=>items.map(([label,href],index)=>{
  const classes=[label==='Наши работы'?'nav-page-start':'',section?'nav-section-link':'',section&&!headerSectionHashes.has(items[index-1]?.[1])?'nav-section-start':''].filter(Boolean).join(' ');
  return `<a${classes?` class="${classes}"`:''} href="${href}">${label}</a>`;
 }).join('');
-const phoneMail = '<a class="phone-mail" href="mailto:balkonart@yandex.ru">balkonart@yandex.ru</a>';
+const publicEmail = 'balkonart@yandex.ru';
+const phoneMail = `<a class="phone-mail" href="mailto:${publicEmail}">${publicEmail}</a>`;
 export function header(path='/'){
  const navigation=[['Отделка','/otdelka-balkonov/'],['Под ключ','/osteklenie-i-otdelka-balkonov/'],['Утепление','/uteplenie-balkonov/'],...headerNavigation(path).filter(([label])=>!['Главная','Услуги'].includes(label))];
  const navigationMarkup=glazingNavigation()+headerNavigationMarkup(navigation),callbackHref=['/privacy/','/consent/','/404.html'].includes(path)?'/#callback':'#callback';
@@ -402,7 +403,7 @@ const structuredData=({path,title,description,image})=>{
  const canonical=`${company.origin}${path}`,imageUrl=absoluteUrl(image),businessId=`${company.origin}/#business`,websiteId=`${company.origin}/#website`;
  const service=serviceForPath(path);
  const graph=[
-  {'@type':['HomeAndConstructionBusiness','LocalBusiness'],'@id':businessId,name:company.name,url:`${company.origin}/`,logo:{'@type':'ImageObject',url:absoluteUrl('/assets/artbalkon-logo.svg')},image:imageUrl,telephone:company.tel,email:company.privacyEmail,address:{'@type':'PostalAddress',addressLocality:'Люберцы',addressRegion:'Московская область',streetAddress:'Октябрьский проспект, 209, офис 5',postalCode:'140000',addressCountry:'RU'},areaServed:[{'@type':'City',name:'Москва'},{'@type':'AdministrativeArea',name:'Московская область'}],priceRange:'₽₽',sameAs:[company.telegram,company.channel,company.max,company.vk,company.reviews,company.avito]},
+  {'@type':['HomeAndConstructionBusiness','LocalBusiness'],'@id':businessId,name:company.name,url:`${company.origin}/`,logo:{'@type':'ImageObject',url:absoluteUrl('/assets/artbalkon-logo.svg')},image:imageUrl,telephone:company.tel,email:publicEmail,address:{'@type':'PostalAddress',addressLocality:'Люберцы',addressRegion:'Московская область',streetAddress:'Октябрьский проспект, 209, офис 5',postalCode:'140000',addressCountry:'RU'},areaServed:[{'@type':'City',name:'Москва'},{'@type':'AdministrativeArea',name:'Московская область'}],priceRange:'₽₽',sameAs:[company.telegram,company.channel,company.max,company.vk,company.reviews,company.avito]},
   {'@type':'WebSite','@id':websiteId,url:`${company.origin}/`,name:'ArtBalkon',publisher:{'@id':businessId},inLanguage:'ru-RU'},
   {'@type':'WebPage','@id':`${canonical}#webpage`,url:canonical,name:title,description,isPartOf:{'@id':websiteId},about:{'@id':businessId},...(service?{mainEntity:{'@id':`${canonical}#service`}}:{}),primaryImageOfPage:{'@type':'ImageObject',url:imageUrl},inLanguage:'ru-RU'}
  ];
@@ -526,7 +527,7 @@ export function servicePageWithSeo(s,{home=false}={}){
  const scopedQuiz=quiz(s,{consultation:true,withGift:s.slug==='holodnoe-osteklenie'});
  const finishingMaterials=(/^otdelka-(?:balkonov|lodzhii)$/.test(s.slug)||s.slug==='osteklenie-i-otdelka-balkonov')?sourceServiceDetailsSection(s):'';
  const finishingOptions=s.slug==='otdelka-balkonov'?finishingStylesSection():'';
- const calculator=s.slug==='osteklenie-kottedzhej'?'':finishingCalculator().replace('CALCULATOR_CONTACT_FIELDS',contactFields('finishing-calc-consent'));
+ const calculator=s.slug==='osteklenie-kottedzhej'?'':finishingCalculator(phoneMail).replace('CALCULATOR_CONTACT_FIELDS',contactFields('finishing-calc-consent'));
  const openingSections=isTurnkey
   ?completeProjectSections(s,{home})
   :`${beforeAfterSection(serviceProjects,{serviceTitle:s.title,photoCards:s.slug==='osteklenie-balkonov'})}${scopedQuiz}${finishingMaterials}${insulationMaterialsSection(s)}${thermalAfterMaterials?thermalSection:''}${partnerBrandsSection()}${promotionSection(s)}${reviewsSection()}${thermalAfterMaterials?'':thermalSection}${aboutAndWasteSection(s)}${finishingOptions}`;
