@@ -399,7 +399,12 @@ import {promotionMonth} from './promotion-month.mjs';
   const text=document.createElement('p');text.textContent=preview?'Это предварительный просмотр сайта. Тестовая заявка сохранена, но менеджеру пока не отправлена.':form.dataset.leadForm==='callback-popup'?'Позвоним вам, обсудим балкон или лоджию и ответим на вопросы.':'Свяжемся с вами, уточним детали и подготовим предварительный расчёт.';
   const contact=contactPhone(),phone=document.createElement('a');
   phone.className='text-link';phone.href=contact.href;phone.dataset.event='phone_click';phone.textContent='Позвонить по номеру '+contact.text;
-  box.append(icon,title,text);if(form.dataset.leadForm!=='callback-popup')box.append(phone);form.replaceChildren(box);
+  box.append(icon,title,text);if(form.dataset.leadForm!=='callback-popup'){
+   box.append(phone);
+   const mail=document.querySelector('header a.phone-mail[href^="mailto:"]');
+   if(mail)box.append(mail.cloneNode(true));
+  }
+  form.replaceChildren(box);
   const dialog=form.closest('.application-modal,.quiz-modal,.retention-modal');
   if(dialog){dialog.classList.add('is-submitted');title.id=dialog.id+'-success-title';dialog.setAttribute('aria-labelledby',title.id);}
   box.focus({preventScroll:true});
