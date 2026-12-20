@@ -19,7 +19,19 @@ callibri-online-chat-container {
 }
 
 /* Keep the reference header width independent of the wider page sections. */
-.site-header .header-inner {
+.site-header .container.header-inner {
   width: min(1220px, 100% - 2 * clamp(16px, 4.2vw, 60px));
   margin-inline: auto;
+}
+@media (min-width: 900.01px) and (max-width: 960px) and (pointer: fine) {
+  .site-header .header-inner { gap: 5px; }
+  .site-header .desktop-nav .nav-page-start { padding-left: 5px; margin-left: 0; }
+  .site-header .header-contact { gap: 5px; }
+  .site-header .header-contact .phone { font-size: 13px; }
+  .site-header .header-messengers { gap: 4px; }
+  .site-header .header-messenger { width: 24px; height: 24px; }
+}
+@media (min-width: 1450.01px) {
+  .site-header .header-inner { gap: 10px; }
+  .site-header .desktop-nav { font-size: 14px; gap: 10px; }
 }
