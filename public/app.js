@@ -1,3 +1,4 @@
+import {bindMiniEstimate} from '../src/mini-estimate-client.mjs';
 import {calculateFinishingEstimate} from './calculator-estimate.mjs';
 import {createCalculatorSceneLoader} from './calculator-scene-loader.mjs';
 import {mountRetentionPopup} from './retention-popup.mjs';
@@ -238,49 +239,10 @@ import {promotionMonth} from './promotion-month.mjs';
  }
  document.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{el.setCustomValidity('');clearHint(el.closest('form'));}));
  const quizDialog=document.querySelector('dialog#quiz-modal');
- // Callibri auto-opens once per session. Never dismiss a chat opened by the visitor.
- function guardQuizInvitation(){
-  const inline=$('[data-inline-estimate]');
-  if((!inline&&!quizDialog)||!('MutationObserver' in window))return;
-  const panelTag='callibri-online-chat-container',iconTag='callibri-online-chat-outside-icon';
-  const listeners=new AbortController();
-  const observer=new MutationObserver(watch);
-  const stop=()=>{observer.disconnect();listeners.abort();};
-  const manual=e=>{if(e.isTrusted&&(e.target.localName===iconTag||e.target.localName===panelTag))stop();};
-  // Capture before the widget handles a tap or keyboard activation, even inside its shadow root.
-  for(const type of ['pointerdown','click','keydown'])document.addEventListener(type,manual,{capture:true,passive:true,signal:listeners.signal});
-  let panel=null;
-  function watch(){
-   if(!panel){
-    panel=$(panelTag);
-    if(!panel)return;
-    observer.disconnect();
-    if(panel.classList.contains('callibri_opened'))return stop();
-    observer.observe(panel,{attributes:true,attributeFilter:['class']});
-    return;
-   }
-   if(!panel.classList.contains('callibri_opened'))return;
-   stop();
-   // Check visibility only on first open, never on scroll or every answer.
-   if(!quizDialog?.open){
-    const r=inline?.getBoundingClientRect();
-    if(!r?.height||Math.min(innerHeight,r.bottom)-Math.max(0,r.top)<Math.min(96,r.height))return;
-   }
-   const mobile=panel.shadowRoot?.querySelector('.close-button');
-   // Only use known native controls so the widget releases its own scroll lock.
-   if(!mobile)return;
-   const icon=$(iconTag+'.callibri_opened');
-   const close=mobile.offsetWidth?mobile:icon?.shadowRoot?.querySelector('.outer');
-   close?.click();
-  }
-  observer.observe(document.body,{childList:true});
-  watch();
- }
- guardQuizInvitation();
  const quizControllers=new Map();
  document.querySelectorAll('[data-lead-form="quiz"]').forEach(form=>{
   let step=0,started=false;
-  const steps=[...form.querySelectorAll('[data-step]')],lastStep=Math.max(0,steps.length-1),stepCount=form.querySelector('[id^="step-count"]'),progress=form.querySelector('[id^="quiz-progress"]'),back=form.querySelector('.back-button'),next=form.querySelector('.quiz-next-button'),submit=form.querySelector('[type="submit"]');
+  const steps=[...form.querySelectorAll('[data-step]')],lastStep=Math.max(0,steps.length-1),stepCount=form.querySelector('[id^="step-count"]'),progress=form.querySelector('[id^="quiz-progress"]'),back=form.querySelector('.back-button'),submit=form.querySelector('[type="submit"]');
   const inline=form.hasAttribute('data-inline-estimate'),section=inline?form.closest('.project-estimate-section'):null,gallery=section?.querySelector('[data-estimate-gallery]'),previews=[...(section?.querySelectorAll('[data-estimate-preview]')||[])];
   const begin=()=>{if(!started){track('quiz_start',inline?{source:'inline_estimate'}:{});started=true;}};
   const syncPreview=()=>{
@@ -296,21 +258,6 @@ import {promotionMonth} from './promotion-month.mjs';
     if(preview.hidden!==hide)preview.hidden=hide;
    }
   };
-  // Steps have fixed fields. Reuse those elements, reading their current values each time.
-  const requirements=steps.map(current=>{
-   const radios=[...current.querySelectorAll('input[type="radio"][required]')];
-   const groups=[...new Set(radios.map(input=>input.name))].map(name=>radios.filter(input=>input.name===name));
-   const fields=[...current.querySelectorAll('input[required]:not([type="radio"]),select[required],textarea[required]')].filter(input=>!input.closest('.honeypot'));
-   return {groups,fields};
-  });
-  const syncNextState=()=>{
-   if(!requirements[step]||!next)return;
-   const {groups,fields}=requirements[step];
-   const ready=groups.every(group=>group.some(input=>input.checked))&&fields.every(input=>input.checkValidity());
-   next.classList.toggle('is-ready',ready);
-   if(next.disabled!==!ready)next.disabled=!ready;
-   if(next.getAttribute('aria-disabled')!==String(!ready))next.setAttribute('aria-disabled',String(!ready));
-  };
   let pendingStep;
   const showStep=(index,focus=true)=>{
    clearTimeout(pendingStep);
@@ -320,39 +267,36 @@ import {promotionMonth} from './promotion-month.mjs';
    if(progress.max!==steps.length)progress.max=steps.length;
    if(progress.value!==step+1)progress.value=step+1;
    if(back.disabled!==(step===0))back.disabled=step===0;
-   if(inline)back.hidden=step===0;
-   if(next&&next.hidden!==(step===lastStep))next.hidden=step===lastStep;
+   back.hidden=step===0;
    if(submit.hidden!==(step!==lastStep))submit.hidden=step!==lastStep;
-   clearHint(form);syncPreview();syncNextState();
-   if(focus)steps[step]?.querySelector('legend,input[name="name"]')?.focus({preventScroll:true});
+   clearHint(form);syncPreview();
+   if(focus)steps[step]?.querySelector('legend,input[name="name"],input[name="phone"]')?.focus({preventScroll:true});
   };
   const advance=()=>{begin();if(validate(form,steps[step]))showStep(Math.min(lastStep,step+1));};
   const controller={form,steps,lastStep,begin,showStep,advance,currentStep:()=>step,atLastStep:()=>step===lastStep};quizControllers.set(form,controller);
-  form.addEventListener('change',()=>{begin();syncPreview();syncNextState();clearHint(form);});
-  form.addEventListener('input',()=>{begin();syncNextState();});
-  next?.addEventListener('click',advance);back?.addEventListener('click',()=>showStep(Math.max(0,step-1)));
+  form.addEventListener('change',()=>{begin();syncPreview();clearHint(form);});
+  form.addEventListener('input',begin);
+  back.addEventListener('click',()=>showStep(step-1));
   form.addEventListener('keydown',e=>{
-   if(step===lastStep||e.target.tagName!=='INPUT')return;
-   // Space on a previously selected radio may not dispatch a new click.
-   const confirm=inline&&e.key===' '&&e.target.type==='radio'&&e.target.checked;
-   if(e.key!=='Enter'&&!confirm)return;
+   const radio=e.target;
+   if(step===lastStep||radio.type!=='radio'||!steps[step].contains(radio))return;
+   // Space on a previously chosen option may not fire another click after Back.
+   if(e.key!=='Enter'&&!(e.key===' '&&radio.checked))return;
    e.preventDefault();
-   if(!e.repeat&&(inline||(next&&!next.disabled)))advance();
+   if(!e.repeat)radio.click();
   });
-  if(inline){
-   // A selected radio still fires click when chosen again, including after Back.
-   // Allow a moment for the selected answer and its photo to appear.
-   form.addEventListener('click',event=>{
-    const radio=event.target;
-    if(step===lastStep||!radio.matches('input[type="radio"]:checked')||!steps[step].contains(radio))return;
-    begin();
-    syncPreview();
-    clearTimeout(pendingStep);
-    pendingStep=setTimeout(()=>{
-     if(radio.checked&&steps[step].contains(radio))advance();
-    },280);
-   });
-  }
+  // A repeated choice after Back must advance even when the value hasn't changed.
+  form.addEventListener('click',event=>{
+   const radio=event.target;
+   if(step===lastStep||!radio.matches('input[type="radio"]:checked')||!steps[step].contains(radio))return;
+   begin();
+   syncPreview();
+   clearTimeout(pendingStep);
+   pendingStep=setTimeout(()=>{
+    if(radio.checked&&steps[step].contains(radio))advance();
+   },280);
+  });
+  form.closest('dialog')?.addEventListener('close',()=>clearTimeout(pendingStep));
   form.addEventListener('reset',()=>{
    clearTimeout(pendingStep);
    requestAnimationFrame(()=>showStep(0,false));
@@ -402,11 +346,12 @@ import {promotionMonth} from './promotion-month.mjs';
     if(!response.ok||result.ok!==true)throw new Error(result.message||'Не удалось отправить заявку.');
     retentionController?.leadSucceeded();
     showThanks(form,result.mode==='preview');
-    if(result.mode!=='preview'){trackFormSubmission(id);if(form.dataset.leadForm==='quiz')track('quiz_complete');}
+    if(result.mode!=='preview'){trackFormSubmission(id);if(form.dataset.leadForm==='quiz'||form.id==='ab-mini-form')track('quiz_complete');}
    }catch(err){error.textContent=(err.name==='TimeoutError'||err.name==='AbortError')?'Ответ задерживается. Попробуйте ещё раз или позвоните нам.':err.message==='Failed to fetch'?'Нет соединения. Проверьте интернет и попробуйте ещё раз.':err.message;if(!config.leadEndpoint&&error.textContent.includes('Позвоните нам по номеру'))appendContactEmail(error);submit.disabled=false;submit.removeAttribute('aria-busy');submit.innerHTML=old;submitting=false;}
   });
   form.querySelector('[type="submit"]').disabled=false;
  });
+ bindMiniEstimate($('.ab-mini'),phoneIsValid,track);
  const context=document.modelContext;
  const serviceOptions=quiz?[...quiz.querySelectorAll('input[type="radio"][name="service"]')]:[];
  if(context?.registerTool&&serviceOptions.length&&primaryQuizController){const lifecycle=new AbortController();const serviceValues=serviceOptions.map(el=>el.value);try{Promise.resolve(context.registerTool({name:'start_balcony_calculation',description:'Открывает расчёт и выбирает необходимую работу. Не отправляет заявку.',inputSchema:{type:'object',properties:{service:{type:'string',enum:serviceValues}},required:['service'],additionalProperties:false},annotations:{readOnlyHint:false},execute(input){const option=serviceOptions.find(el=>el.value===input?.service);if(!option)throw Error('Неизвестная услуга');option.checked=true;primaryQuizController.begin();openQuiz(false);
