@@ -12,7 +12,6 @@ export const retentionPopupStyles=String.raw`/* Kept with popup HTML so cached e
 .retention-submit:focus-visible{outline:2px solid #00777e;outline-offset:3px}
 .retention-submit:disabled{cursor:wait;opacity:.6}
 .retention-form .consent{display:flex;text-align:left}
-.retention-form .consent input{accent-color:#00777e}
 .retention-form .consent a{color:inherit}
 .retention-form .honeypot{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .retention-form .form-error{color:#b7292d}
