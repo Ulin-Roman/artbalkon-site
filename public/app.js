@@ -95,6 +95,10 @@ import {promotionMonth} from './promotion-month.mjs';
   if(/^7[0-9]{10}$/.test(number)&&text?.replace(/[^0-9]/g,'')===number)return {href:'tel:+'+number,text};
   return {href:'tel:+74951653905',text:'+7 (495) 165-39-05'};
  }
+ function appendContactEmail(container){
+  const email=$('header .header-contact a.phone-mail');
+  if(email)container.append(email.cloneNode(true));
+ }
  let config={},configRequest=null,configLoaded=false;
  function loadConfig(){
   if(configLoaded)return Promise.resolve(config);
@@ -103,7 +107,7 @@ import {promotionMonth} from './promotion-month.mjs';
   configRequest=fetch(new URL('site-config.json',siteBase),{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c))throw Error();
   config=c;
-  if(!c.leadEndpoint)document.querySelectorAll('[data-lead-form]').forEach(form=>{const note=form.querySelector('.form-error');if(note)note.textContent='Для расчёта позвоните нам по номеру '+contactPhone().text+'. Отправка заявок через сайт пока не подключена.';});
+  if(!c.leadEndpoint)document.querySelectorAll('[data-lead-form]').forEach(form=>{const note=form.querySelector('.form-error');if(note){note.textContent='Отправка заявок через сайт пока не подключена. Для расчёта позвоните нам по номеру '+contactPhone().text+'.';appendContactEmail(note);}});
   if(c.whatsapp){try{const url=new URL(c.whatsapp);if(['wa.me','api.whatsapp.com','www.whatsapp.com'].includes(url.hostname)&&url.protocol==='https:')document.querySelectorAll('.final-links').forEach(container=>{const link=document.createElement('a');link.className='messenger';link.href=url.href;link.target='_blank';link.rel='noopener';link.dataset.event='whatsapp_click';link.textContent='Написать в WhatsApp ↗';container.append(link);});}catch{}}
   scheduleIdle(()=>{(c.externalScripts||[]).forEach(s=>{try{const url=new URL(typeof s==='string'?s:s.src);if(url.protocol!=='https:')return;const tag=document.createElement('script');tag.src=url.href;tag.async=true;if(s.id)tag.id=s.id;document.head.append(tag);}catch{}});});
   configLoaded=true;return config;
@@ -399,12 +403,7 @@ import {promotionMonth} from './promotion-month.mjs';
   const text=document.createElement('p');text.textContent=preview?'Это предварительный просмотр сайта. Тестовая заявка сохранена, но менеджеру пока не отправлена.':form.dataset.leadForm==='callback-popup'?'Позвоним вам, обсудим балкон или лоджию и ответим на вопросы.':'Свяжемся с вами, уточним детали и подготовим предварительный расчёт.';
   const contact=contactPhone(),phone=document.createElement('a');
   phone.className='text-link';phone.href=contact.href;phone.dataset.event='phone_click';phone.textContent='Позвонить по номеру '+contact.text;
-  box.append(icon,title,text);if(form.dataset.leadForm!=='callback-popup'){
-   box.append(phone);
-   const mail=document.querySelector('header a.phone-mail[href^="mailto:"]');
-   if(mail)box.append(mail.cloneNode(true));
-  }
-  form.replaceChildren(box);
+  box.append(icon,title,text);if(form.dataset.leadForm!=='callback-popup'){box.append(phone);appendContactEmail(box);}form.replaceChildren(box);
   const dialog=form.closest('.application-modal,.quiz-modal,.retention-modal');
   if(dialog){dialog.classList.add('is-submitted');title.id=dialog.id+'-success-title';dialog.setAttribute('aria-labelledby',title.id);}
   box.focus({preventScroll:true});
@@ -421,7 +420,7 @@ import {promotionMonth} from './promotion-month.mjs';
     retentionController?.leadSucceeded();
     showThanks(form,result.mode==='preview');
     if(result.mode!=='preview'){trackFormSubmission(id);if(form.dataset.leadForm==='quiz')track('quiz_complete');}
-   }catch(err){error.textContent=(err.name==='TimeoutError'||err.name==='AbortError')?'Ответ задерживается. Попробуйте ещё раз или позвоните нам.':err.message==='Failed to fetch'?'Нет соединения. Проверьте интернет и попробуйте ещё раз.':err.message;submit.disabled=false;submit.removeAttribute('aria-busy');submit.innerHTML=old;submitting=false;}
+   }catch(err){error.textContent=(err.name==='TimeoutError'||err.name==='AbortError')?'Ответ задерживается. Попробуйте ещё раз или позвоните нам.':err.message==='Failed to fetch'?'Нет соединения. Проверьте интернет и попробуйте ещё раз.':err.message;if(!config.leadEndpoint&&error.textContent.includes('Позвоните нам по номеру'))appendContactEmail(error);submit.disabled=false;submit.removeAttribute('aria-busy');submit.innerHTML=old;submitting=false;}
   });
   form.querySelector('[type="submit"]').disabled=false;
  });

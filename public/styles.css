@@ -18,10 +18,15 @@ callibri-online-chat-container {
   .landing-hero:not(.insulation-hero) > .landing-trust.landing-utp { --hero-utp-offset:-70px; }
 }
 
-/* Keep the reference header width independent of the wider page sections. */
+/* Match the centered header of artbalkon-site2 on every page. */
 .site-header .container.header-inner {
-  width: min(1220px, 100% - 2 * clamp(16px, 4.2vw, 60px));
+  width: min(1392px, 92%);
+  max-width: none;
   margin-inline: auto;
+}
+@media (max-width: 360px) {
+  .site-header .header-contact .phone { display: inline-flex; gap: 4px; }
+  .site-header .container.header-inner .brand { width: 90px; flex-basis: 90px; }
 }
 @media (min-width: 900.01px) and (max-width: 1024px) and (pointer: fine) {
   .site-header .header-inner { gap: 5px; }
