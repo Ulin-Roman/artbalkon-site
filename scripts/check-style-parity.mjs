@@ -129,12 +129,14 @@ try{
      const box=inputs[0];
      if(inputs.length!==1||!box.required||!box.defaultChecked||!box.checked||box.disabled)return false;
      box.click();
-     return !box.checked&&box.validity.valueMissing&&!box.checkValidity();
+     const invalid=!box.checked&&box.validity.valueMissing&&!box.checkValidity();
+     form.reset();
+     return invalid&&box.checked;
     }));
     assert.ok(forms.length&&forms.every(Boolean),file+' consent must start checked, remain editable and be required');
     consentCount+=forms.length;
     if(file==='index.html'){
-     const sizes=[320,360,375,390,412,430,480,540,640,768,820,899,900,901,930,931,960,961,980,1000,1024,1025,1100,1101,1200,1201,1280,1331,1332,1348,1366,1440,1450,1451,1536,1920];
+     const sizes=[320,350,360,361,374,375,390,412,430,480,540,640,768,820,899,900,901,930,931,960,961,980,1000,1024,1025,1100,1101,1200,1201,1280,1331,1332,1348,1366,1440,1450,1451,1536,1920];
      const failures=[];
      for(const viewport of sizes){
       await pages[1].setViewportSize({width:viewport,height:900});
@@ -144,14 +146,18 @@ try{
        await document.fonts.ready;
        const r=header.getBoundingClientRect();
        const items=Array.from(header.children,el=>el.getBoundingClientRect()).filter(b=>b.width).sort((a,b)=>a.left-b.left);
-       const expected=Math.min(1220,document.documentElement.clientWidth-2*Math.min(60,Math.max(16,innerWidth*.042)));
+       const expected=Math.min(1392,document.documentElement.clientWidth*.92);
        const fits=items.every((b,i)=>b.left>=r.left-1&&b.right<=r.right+1&&(!i||b.left>=items[i-1].right-1));
        const menuFits=Array.from(header.querySelectorAll('.desktop-nav .nav-service-group')).every(group=>{
         const rect=group.getBoundingClientRect();
         return !rect.width||Array.from(group.children).every(el=>el.getBoundingClientRect().right<=rect.right+1);
        });
        const mail=header.querySelector('.header-contact .contact-email').getBoundingClientRect();
-       const mailFits=mail.width>0&&mail.top>=r.top-1&&mail.bottom<=r.bottom+1&&mail.left>=r.left-1&&mail.right<=r.right+1;
+       const phone=header.querySelector('.header-contact .phone').getBoundingClientRect();
+       const messages=header.querySelector('.header-messengers').getBoundingClientRect();
+       const contact=header.querySelector('.header-contact').getBoundingClientRect();
+       const mailFits=phone.width>0&&mail.width>0&&mail.top>=phone.bottom-1&&mail.bottom<=r.bottom+1&&
+        mail.left>=contact.left-1&&mail.right<=contact.right+1&&messages.right<=contact.right+1;
        return {width:r.width,expected,fits,menuFits,mailFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
       });
       if(!metrics.fits||!metrics.menuFits||!metrics.mailFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
