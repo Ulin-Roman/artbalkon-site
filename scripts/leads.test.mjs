@@ -24,7 +24,7 @@ test('service page omits the already known service and uses three steps',()=>{co
 test('furniture quiz supports balconies and loggias',()=>{const markup=quiz(services.find(s=>s.slug==='mebel-dlya-balkona'));assert.match(markup,/Где нужна встроенная мебель/);assert.doesNotMatch(markup,/type="hidden" name="object"/);assert.match(markup,/value="Балкон"/);assert.match(markup,/value="Лоджия"/);for(const object of ['Балкон','Лоджия'])assert.equal(validateLead({...valid(),object,service:'Мебель для балконов и лоджий'}).object,object);});
 test('project consultation keeps the project context',()=>{const markup=quizModal(projects[0]);assert.match(markup,/Получите\s+<br>консультацию/);assert.match(markup,/type="hidden" name="service" value="Утепление и отделка"/);assert.match(markup,/data-total-steps="2"/);});
 
-test('consultations default to the first answer while contacts and consent remain empty',()=>{
+test('consultations start with the first answer and consent checked while contacts remain empty',()=>{
  const contexts=[['general',quiz()],['home modal',quizModal(null,{withGlazingChoice:true})],['project modal',quizModal(projects[0])],...services.flatMap(service=>[[service.slug,quiz(service,{withGift:service.slug==='holodnoe-osteklenie'})],[service.slug+' modal',quizModal(service)]])];
  for(const [label,markup] of contexts){
   const inputs=[...markup.matchAll(/<input\b([^>]*)>/g)].map(([,tag])=>Object.fromEntries([...tag.matchAll(/(?:^|\s)([\w:-]+)(?:="([^"]*)")?/g)].map(([,key,value])=>[key,value===undefined?true:value])));
@@ -37,7 +37,7 @@ test('consultations default to the first answer while contacts and consent remai
   }
   const consent=inputs.filter(input=>input.name==='consent');
   assert.equal(consent.length,1,label+': one consent control');
-  assert.ok(consent[0].type==='checkbox'&&consent[0].required&&!consent[0].checked,label+': consent requires an explicit choice');
+  assert.ok(consent[0].type==='checkbox'&&consent[0].required&&consent[0].checked&&!consent[0].disabled,label+': consent starts checked and remains editable and required');
   assert.ok(inputs.filter(input=>input.name==='name').every(input=>!input.value),label+': name is not prefilled');
   assert.ok(inputs.filter(input=>input.name==='phone').every(input=>input.value==='+7 (___) ___-__-__'),label+': phone keeps the empty mask');
  }
@@ -160,7 +160,7 @@ test('home calculation quiz preserves photos, ordered questions, gifts and valid
   assert.ok(!finalStage.inputs.some(input=>input.name==='gift'),label+': the contact stage does not repeat gifts');
   const consent=fields('consent');
   assert.equal(consent.length,1,label+': one consent checkbox');
-  assert.ok(consent[0].type==='checkbox'&&consent[0].required&&!consent[0].checked,label+': consent requires an explicit choice');
+  assert.ok(consent[0].type==='checkbox'&&consent[0].required&&consent[0].checked&&!consent[0].disabled,label+': consent starts checked and remains editable and required');
   for(const name of ['name','phone']){
    const contacts=fields(name);
    assert.equal(contacts.length,1,label+': one '+name+' field');
@@ -237,10 +237,14 @@ test('service routes retain their previous consultation questions and valid lead
    assert.doesNotMatch(quizModal(service),/name="gift"/,label+': the separate consultation modal stays unchanged');
   }
   for(const name of ['service','object','timing','name','phone','consent'])assert.ok(fields(name).length,label+': preserve '+name);
-  assert.ok(fields('consent').every(input=>input.required&&!input.checked),label+': require explicit consent');
+  const consent=fields('consent');
+  assert.equal(consent.length,1,label+': one consent checkbox');
+  assert.ok(consent[0].type==='checkbox'&&consent[0].required&&consent[0].checked&&!consent[0].disabled,label+': consent starts checked and remains editable and required');
   const input=valid();delete input.gift;
   for(const serviceChoice of fields('service'))for(const object of fields('object'))for(const timing of fields('timing'))for(const gift of gifts){
-   const lead=validateLead({...input,service:serviceChoice.value,object:object.value,timing:timing.value,...(gift?{gift}:{})});
+   const selection={...input,service:serviceChoice.value,object:object.value,timing:timing.value,...(gift?{gift}:{})};
+   const lead=validateLead(selection);
+   assert.throws(()=>validateLead({...selection,consent:false}),label+': consent remains mandatory');
    assert.equal(lead.service,serviceChoice.value,label+': preserve the selected service');
    assert.equal(lead.object,object.value,label+': preserve the selected object');
    assert.equal(lead.timing,timing.value,label+': preserve the selected schedule');
