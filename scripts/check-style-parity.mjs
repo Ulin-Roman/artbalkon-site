@@ -76,6 +76,24 @@ try{
    assert.equal(actual.length,reference.length);
    const different=reference.findIndex((value,i)=>value!==actual[i]);
    if(different!==-1)throw Error(file+' at '+width+'px: '+reference[different]+' vs '+actual[different]);
+   if(file==='index.html'){
+    const hero=await pages[1].evaluate(()=>{
+     const root=document.querySelector('.home-hero');
+     const box=selector=>root.querySelector(selector).getBoundingClientRect();
+     const rows=[...root.querySelectorAll('.home-benefits > li')];
+     const description=box('.hero-description'),list=box('.home-benefits'),cta=box('[data-quiz-open]');
+     const photo=box('.landing-photo'),heading=box('h1'),ratings=box('.hero-rating-badges');
+     return {
+      count:rows.length,
+      checks:rows.every(li=>li.clientHeight && parseFloat(getComputedStyle(li,'::before').borderLeftWidth)>0),
+      ordered:description.height>0 && description.bottom<=list.top && list.bottom<=cta.top && cta.bottom<=ratings.top,
+      clear:!root.querySelector('.landing-price,.landing-utp'),
+      fits:document.documentElement.scrollWidth<=document.documentElement.clientWidth,
+      mobile:innerWidth>640 || (box('.gift-badge-icon').bottom<=heading.top && ratings.bottom<=photo.bottom+1)
+     };
+    });
+    assert.deepEqual(hero,{count:3,checks:true,ordered:true,clear:true,fits:true,mobile:true},'Home benefits at '+width+'px: '+JSON.stringify(hero));
+   }
    if(width===1280){
     const hit=await pages[1].evaluate(()=>{
      for(const label of document.querySelectorAll('.quiz-phone')){

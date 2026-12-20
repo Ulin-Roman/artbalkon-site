@@ -113,6 +113,11 @@ export function header(path='/'){
  const navigationMarkup=glazingNavigation()+headerNavigationMarkup(navigation),callbackHref=['/privacy/','/consent/','/404.html'].includes(path)?'/#callback':'#callback';
  return `<a class="skip-link" href="#main">Перейти к содержанию</a><header class="site-header"><div class="container header-inner">${brand(path)}<nav class="desktop-nav" aria-label="Основная навигация">${navigationMarkup}</nav><div class="header-contact"><a class="phone" data-event="phone_click" href="tel:${company.tel}" data-phone-status>${company.phone}</a>${headerMessengers()}</div>${button('Заказать звонок',callbackHref,'button-small header-cta',false)}<button class="menu-toggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-menu"><span></span><span></span><span></span></button></div></header><div class="mobile-menu-backdrop" data-mobile-menu-close hidden></div><nav id="mobile-menu" class="mobile-menu" aria-label="Мобильная навигация" hidden><div class="mobile-menu-head">${brand(path)}<button class="mobile-menu-close" type="button" data-mobile-menu-close aria-label="Закрыть меню">×</button></div><div class="mobile-menu-links">${navigationMarkup}</div><div class="mobile-menu-contact"><a class="mobile-menu-phone" data-event="phone_click" href="tel:${company.tel}" data-phone-status>${company.phone}</a>${headerMessengers('mobile-menu-messengers')}</div>${button('Заказать звонок',callbackHref,'',false)}<p class="mobile-menu-note">Остекление, утепление и отделка балконов и лоджий в Москве и области</p></nav>`;
 }
+const homeBenefits=()=>`<ul class="home-benefits" aria-label="Преимущества ArtBalkon">
+ <li>Замер и смета бесплатно</li>
+ <li>Фиксируем стоимость в договоре</li>
+ <li>Гарантия до 5 лет по договору</li>
+</ul>`;
 const landingTrust=()=>`<div class="landing-trust landing-utp" role="group" aria-label="Преимущества ArtBalkon"><div class="trust-item">${uiIcon('ruler','trust-icon')}<div class="trust-copy"><strong>0 ₽</strong><span>Замер и расчёт сметы</span></div></div><div class="trust-item">${uiIcon('contract','trust-icon')}<div class="trust-copy"><strong>Без доплат</strong><span>Стоимость фиксируем в договоре</span></div></div><div class="trust-item">${uiIcon('shield','trust-icon')}<div class="trust-copy"><strong>До 5 лет</strong><span>Гарантия по договору</span></div></div></div>`;
 const companyTrust=()=>`<div class="landing-trust company-trust" role="group" aria-label="ArtBalkon в цифрах"><div class="trust-item">${uiIcon('trophy','trust-icon')}<div class="trust-copy"><strong>15 лет</strong><span>опыта команды</span></div></div><div class="trust-item">${uiIcon('balcony','trust-icon')}<div class="trust-copy"><strong>1 250+</strong><span>готовых проектов</span></div></div><div class="trust-item">${uiIcon('shield','trust-icon')}<div class="trust-copy"><strong>до 5 лет</strong><span>гарантии по договору</span></div></div></div>`;
 const campaignOffer=()=>'<!-- campaign-offer-slot -->';
@@ -405,7 +410,7 @@ const structuredData=({path,title,description,image})=>{
  if(service){
   const seo=serviceSeo[service.slug],price=service.heroPrice?Number(service.heroPrice.replace(/\D/g,'')):prices[service.price];
   const unit=service.heroPrice?(service.heroPriceUnit||''):'/м²';
-  graph.push({'@type':'Service','@id':`${canonical}#service`,name:service.h1,serviceType:service.title,description:seo?.metaDescription||service.offer,url:canonical,image:imageUrl,provider:{'@id':businessId},areaServed:[{'@type':'City',name:'Москва'},{'@type':'AdministrativeArea',name:'Московская область'}],...(!showHeroPrices||price==null?{}:{offers:{'@type':'Offer',priceCurrency:'RUB',url:canonical,availability:'https://schema.org/InStock',priceSpecification:{'@type':unit?'UnitPriceSpecification':'PriceSpecification',minPrice:price,priceCurrency:'RUB',...(unit?{unitText:unit.replace(/^\//,'')}: {})}}})});
+  graph.push({'@type':'Service','@id':`${canonical}#service`,name:service.h1,serviceType:service.title,description:seo?.metaDescription||service.offer,url:canonical,image:imageUrl,provider:{'@id':businessId},areaServed:[{'@type':'City',name:'Москва'},{'@type':'AdministrativeArea',name:'Московская область'}],...(path==='/'||!showHeroPrices||price==null?{}:{offers:{'@type':'Offer',priceCurrency:'RUB',url:canonical,availability:'https://schema.org/InStock',priceSpecification:{'@type':unit?'UnitPriceSpecification':'PriceSpecification',minPrice:price,priceCurrency:'RUB',...(unit?{unitText:unit.replace(/^\//,'')}: {})}}})});
   if(seo?.faq?.length)graph.push({'@type':'FAQPage','@id':`${canonical}#faq`,mainEntity:seo.faq.map(([question,answer])=>({'@type':'Question',name:question,acceptedAnswer:{'@type':'Answer',text:answer}}))});
  }
  if(project)graph.push({'@type':'Article','@id':`${canonical}#project`,headline:project.title,description:project.intro,url:canonical,image:imageUrl,author:{'@id':businessId},publisher:{'@id':businessId},about:project.type,inLanguage:'ru-RU'});
@@ -433,14 +438,16 @@ export function home(){
  const service=serviceForPath('/');
  return servicePageWithSeo(service,{home:true});
 }
-const heroPriceMarkup=(value,unit='')=>{
- if (!showHeroPrices) return '';
+const heroPriceMarkup=service=>{
+ if(!showHeroPrices||(!service.heroPrice&&prices[service.price]==null))return '';
+ const value=service.heroPrice||money(prices[service.price]);
+ const unit=service.heroPrice?service.heroPriceUnit:'/м²';
  const text=String(value),parts=text.match(/^(от)(\s+)(.*)$/u);
  const prefix=parts?`<span class="hero-price-from">${esc(parts[1])}</span>${esc(parts[2])}`:'';
  const amount=parts?parts[3]:text;
  return `<p class="landing-price"><span class="hero-price-line">${prefix}<span class="hero-price-amount">${esc(amount)}</span>${unit?` <small class="hero-price-unit">${esc(unit)}</small>`:''}</span></p>`;
 };
-export function servicePage(s,{home=false}={}){const heroButtonClass=s.slug==='osteklenie-balkonov'?'button-icon-placeholder':'';return `<section class="container landing-hero${home?' home-hero':''}${s.slug==='uteplenie-balkonov'?' insulation-hero':''}"><div class="landing-grid${s.slug==='osteklenie-i-otdelka-balkonov'?' repair-hero-grid':''}"><div class="landing-copy"><div class="landing-copy-main"><h1>${headingWithLocation(s.h1)}</h1><p class="hero-description explanatory-subtitle">${s.heroSubtitle||s.offer}</p>${s.heroPrice?heroPriceMarkup(s.heroPrice,s.heroPriceUnit):prices[s.price]===null?'':heroPriceMarkup(money(prices[s.price]),'/м²')}<div class="hero-cta-stack">${button('Получить консультацию','#quiz',heroButtonClass,true,true)}${heroRatingBadges()}</div></div></div>${serviceHeroSlideshow(s,{home})}</div>${landingTrust()}</section>${campaignOffer()}${quiz(s)}${contact(s)}`;}
+export function servicePage(s,{home=false}={}){const heroButtonClass=s.slug==='osteklenie-balkonov'?'button-icon-placeholder':'';return `<section class="container landing-hero${home?' home-hero':''}${s.slug==='uteplenie-balkonov'?' insulation-hero':''}"><div class="landing-grid${s.slug==='osteklenie-i-otdelka-balkonov'?' repair-hero-grid':''}"><div class="landing-copy"><div class="landing-copy-main"><h1>${headingWithLocation(s.h1)}</h1><p class="hero-description explanatory-subtitle">${s.heroSubtitle||s.offer}</p>${home?homeBenefits():heroPriceMarkup(s)}<div class="hero-cta-stack">${button('Получить консультацию','#quiz',heroButtonClass,true,true)}${heroRatingBadges()}</div></div></div>${serviceHeroSlideshow(s,{home})}</div>${home?'':landingTrust()}</section>${campaignOffer()}${quiz(s)}${contact(s)}`;}
 const turnkeyIncludedExtrasSection=service=>{
  if(service?.slug!=='balkon-pod-klyuch')return '';
  const items=[
