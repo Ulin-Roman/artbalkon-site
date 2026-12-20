@@ -11,15 +11,18 @@ function normalize_mail_lead($input, $options) {
     $form = $input['form'] ?? '';
     if (!in_array($form, ['quiz','contact','callback','callback-popup','transformation'], true)) throw new InvalidArgumentException('Неизвестная форма.');
     $popup = $form === 'callback-popup';
-    $name = lead_text(array_key_exists('name',$input) ? $input['name'] : ($popup ? '' : null), 70);
-    if (!$popup && $name === '') throw new InvalidArgumentException('Укажите имя.');
+    $estimate = $form === 'quiz' && ($input['variant'] ?? null) === 'inline-estimate';
+    $mini = $form === 'callback' && ($input['variant'] ?? null) === 'mini-estimate' && isset($input['calculation']);
+    if ($estimate && !isset($input['detail'], $input['gift'])) throw new InvalidArgumentException('Ответьте на все вопросы расчёта.');
+    $name = lead_text(array_key_exists('name',$input) ? $input['name'] : '', 70);
+    if (!$popup && !$estimate && !$mini && $name === '') throw new InvalidArgumentException('Укажите имя.');
     $phone = preg_replace('/\D/', '', lead_text($input['phone'] ?? null, 30));
     if (strlen($phone) === 10) $phone = '7'.$phone;
     if (!preg_match('/^[78][0-9]{10}$/', $phone) || preg_match('/^([0-9])\1{9}$/', substr($phone,1))) throw new InvalidArgumentException('Проверьте номер телефона.');
     $id = $input['requestId'] ?? '';
     if (!is_string($id) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $id)) throw new InvalidArgumentException('Обновите страницу и попробуйте ещё раз.');
     $lead = ['requestId'=>strtolower($id),'form'=>$form,'name'=>$name,'phone'=>'+7'.substr($phone,1),'consent'=>true,'consentVersion'=>'2026-09-16','page'=>lead_text($input['page'] ?? '/',500)];
-    if ($popup && $name === '') unset($lead['name']);
+    if ($name === '') unset($lead['name']);
     if (array_key_exists('trigger',$input)) {
         if (!$popup || !in_array($input['trigger'], ['exit-intent','scroll-end','time-on-site'], true)) throw new InvalidArgumentException('Некорректное условие показа формы.');
         $lead['trigger'] = $input['trigger'];
