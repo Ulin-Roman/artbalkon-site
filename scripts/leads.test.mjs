@@ -187,8 +187,8 @@ test('home calculation quiz preserves photos, ordered questions, gifts and valid
   const back=buttons.find(button=>button.class?.split(/\s+/).includes('back-button'));
   const next=buttons.find(button=>button.class?.split(/\s+/).includes('quiz-next-button'));
   const submit=buttons.filter(button=>button.type==='submit');
-  assert.ok(back?.disabled&&next&&!next.disabled,label+': first answer enables Next while Back stays disabled');
-  assert.ok(back.type==='button'&&next.type==='button'&&!next.hidden,label+': navigation advances without submitting');
+  assert.ok(back?.disabled&&back.hidden&&back.type==='button',label+': Back stays hidden until the second step');
+  assert.equal(next,undefined,label+': choosing an answer advances the calculation without a Next button');
   assert.equal(submit.length,1,label+': one final submit action');
   assert.ok(submit[0].hidden,label+': submission is hidden before contacts');
   const input={...valid(),service:service[0].value,object:object[0].value,timing:timing[0].value,gift:gifts[0].value};

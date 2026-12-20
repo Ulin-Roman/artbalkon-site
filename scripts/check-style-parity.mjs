@@ -108,12 +108,14 @@ try{
     assert.deepEqual(hero,{offGrid:[],aligned:true,count:3,checks:true,ordered:true,clear:true,fits:true,mobile:true},file+' benefits at '+width+'px: '+JSON.stringify(hero));
    }
    const badEmail=await pages[1].evaluate(()=>{
-    const links=Array.from(document.querySelectorAll('a[href^="tel:"]'));
+    if(document.querySelector('.site-header a[href^="mailto:"]'))return 'header';
+    const links=Array.from(document.querySelectorAll('a[href^="tel:"]')).filter(a=>!a.closest('.site-header'));
     if(!links.length||links.length!==document.querySelectorAll('a.phone-mail').length)return 'count';
     for(const phone of links){
      const email=(phone.closest('.quiz-phone')||phone).nextElementSibling;
      const where=phone.className||phone.parentElement.parentElement.className;
      if(!email?.matches('a.phone-mail[href="mailto:balkonart@yandex.ru"]')||email.textContent!=='balkonart@yandex.ru')return 'link '+where;
+     if(getComputedStyle(email).textDecorationLine!=='none')return 'decoration '+where;
      if(!phone.getClientRects().length||phone.closest('.mobile-menu'))continue;
      email.scrollIntoView({block:'center',behavior:'instant'});
      const r=email.getBoundingClientRect(),p=phone.getBoundingClientRect();
@@ -171,15 +173,14 @@ try{
         const rect=group.getBoundingClientRect();
         return !rect.width||Array.from(group.children).every(el=>el.getBoundingClientRect().right<=rect.right+1);
        });
-       const mail=header.querySelector('.header-contact .phone-mail').getBoundingClientRect();
        const phone=header.querySelector('.header-contact .phone').getBoundingClientRect();
        const messages=header.querySelector('.header-messengers').getBoundingClientRect();
        const contact=header.querySelector('.header-contact').getBoundingClientRect();
-       const mailFits=phone.width>0&&mail.width>0&&mail.top>=phone.bottom-1&&mail.bottom<=r.bottom+1&&
-        mail.left>=contact.left-1&&mail.right<=contact.right+1&&messages.right<=contact.right+1;
-       return {width:r.width,expected,aligned,fits,menuFits,mailFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
+       const phoneFits=phone.width>0&&phone.top>=r.top-1&&phone.bottom<=r.bottom+1&&
+        phone.left>=contact.left-1&&phone.right<=messages.left+1&&messages.right<=contact.right+1;
+       return {width:r.width,expected,aligned,fits,menuFits,phoneFits,centered:Math.abs(r.left+r.right-document.documentElement.clientWidth)<1,overhang:items.at(-1).right-r.right};
       });
-      if(!metrics.aligned||!metrics.fits||!metrics.menuFits||!metrics.mailFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
+      if(!metrics.aligned||!metrics.fits||!metrics.menuFits||!metrics.phoneFits||!metrics.centered||Math.abs(metrics.width-metrics.expected)>1)failures.push({viewport,...metrics});
      }
      assert.deepEqual(failures,[],'Header geometry '+JSON.stringify(failures));
      console.log(file+' header and content aligned with the reference grid at '+sizes.length+' widths.');
@@ -239,7 +240,7 @@ async function checkInteractions(browser){
    const checkPhones=()=>p.evaluate(()=>{
     const links=[...document.querySelectorAll('a[href^="tel:"]')];
     const addresses=[...document.querySelectorAll('a.phone-mail')];
-    if(addresses.length!==links.length||addresses.some(a=>a.href!=='mailto:balkonart@yandex.ru'||a.textContent!=='balkonart@yandex.ru'))return {invalidMail:true};
+    if(document.querySelector('header a[href^="mailto:"]')||addresses.length!==links.filter(a=>!a.closest('header')).length||addresses.some(a=>a.href!=='mailto:balkonart@yandex.ru'||a.textContent!=='balkonart@yandex.ru'))return {invalidMail:true};
     const invalid=links.filter(a=>a.textContent.replace(/\D/g,'')!==a.href.replace(/\D/g,'')||a.dataset.event!=='phone_click');
     const labels=[...document.querySelectorAll('.quiz-phone')];
     const invalidLabels=labels.filter(label=>!label.querySelector('strong > a[href^="tel:"]')||!label.textContent.includes('Или просто позвоните'));
@@ -359,9 +360,41 @@ async function checkQuizInvitations(context){
   if(mode==='inline'||mode==='modal'){
    await opened.waitFor({state:'detached'});
    const section=mode==='modal'?'#quiz-modal':'#quiz';
-   await p.locator(section+' .quiz-next-button').click();
-   assert(await p.locator(section+' [data-step]').nth(1).isVisible());
-   if(mode==='modal')await p.keyboard.press('Escape');
+   if(mode==='modal'){
+    await p.locator(section+' .quiz-next-button').click();
+    assert(await p.locator(section+' [data-step]').nth(1).isVisible());
+    await p.keyboard.press('Escape');
+   }else{
+    const form=p.locator('#quiz form[data-inline-estimate]');
+    const stage=name=>form.locator('[data-estimate-stage="'+name+'"]');
+    const back=form.locator('.back-button');
+    const shown=async(name,n)=>{
+     await stage(name).waitFor({state:'visible'});
+     assert.equal(await form.locator('progress').evaluate(el=>el.value),n);
+     assert.equal(await form.locator('[type="submit"]').isVisible(),name==='contact');
+    };
+    assert.equal(await form.locator('.quiz-next-button').count(),0);
+    await shown('object',1);
+    await stage('object').locator('label').first().click();
+    await shown('goal',2);
+    await back.click();
+    await shown('object',1);
+    await stage('object').locator('label').nth(1).click();
+    await shown('goal',2);
+    await stage('goal').locator('label').nth(1).click();
+    await shown('timing',3);
+    await stage('timing').locator('input:checked').press('Enter');
+    await shown('gift',4);
+    await stage('gift').locator('label').last().click();
+    await shown('contact',5);
+    assert(await form.locator('[name=consent]').isChecked());
+    assert.equal(await form.locator('[name=object]:checked').inputValue(),'Лоджия');
+    assert.equal(await form.locator('[name=gift]:checked').inputValue(),'Подарочная карта');
+    await back.click();
+    await shown('gift',4);
+    await stage('gift').locator('input:checked').press('Space');
+    await shown('contact',5);
+   }
    await button.click();
   }
   assert.equal(await opened.count(),1,mode+' must keep the chat available');
