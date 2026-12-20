@@ -23,7 +23,7 @@ callibri-online-chat-container {
   width: min(1220px, 100% - 2 * clamp(16px, 4.2vw, 60px));
   margin-inline: auto;
 }
-@media (min-width: 900.01px) and (max-width: 960px) and (pointer: fine) {
+@media (min-width: 900.01px) and (max-width: 1024px) and (pointer: fine) {
   .site-header .header-inner { gap: 5px; }
   .site-header .desktop-nav .nav-page-start { padding-left: 5px; margin-left: 0; }
   .site-header .header-contact { gap: 5px; }
