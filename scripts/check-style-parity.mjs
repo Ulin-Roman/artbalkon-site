@@ -143,12 +143,14 @@ try{
      const inputs=form.querySelectorAll('input[type="checkbox"][name="consent"]');
      const box=inputs[0];
      if(inputs.length!==1||!box.required||!box.defaultChecked||!box.checked||box.disabled)return false;
+     const style=getComputedStyle(box);
+     if(style.appearance!=='none'||style.backgroundColor!=='rgb(255, 255, 255)'||style.color!=='rgb(51, 51, 51)'||style.borderTopColor!=='rgb(119, 119, 119)')return false;
      box.click();
      const invalid=!box.checked&&box.validity.valueMissing&&!box.checkValidity();
      form.reset();
      return invalid&&box.checked;
     }));
-    assert.ok(forms.length&&forms.every(Boolean),file+' consent must start checked, remain editable and be required');
+    assert.ok(forms.length&&forms.every(Boolean),file+' consent must be monochrome, checked, editable and required');
     consentCount+=forms.length;
     if(file==='index.html'||file==='otdelka-balkona-pvh-panelyami/index.html'){
      const sizes=[320,350,360,361,374,375,390,412,430,431,480,540,640,641,700,701,760,761,768,820,899,900,901,930,931,960,961,980,1000,1024,1025,1100,1101,1200,1201,1280,1331,1332,1348,1366,1424,1440,1450,1451,1513,1514,1536,1776,1920,2048];
@@ -205,27 +207,36 @@ try{
 
 // Walk a fresh consultation without submitting any data.
 async function checkConsultation(form){
- const steps=form.locator('[data-step]'),next=form.locator('.quiz-next-button');
+ const steps=form.locator('[data-step]'),back=form.locator('.back-button');
  const count=await steps.count();
  assert.ok(count>=2);
+ assert.equal(await form.locator('.quiz-next-button').count(),0);
  assert.equal(await form.locator('input[type="radio"]:checked').count(),0);
  for(let i=0;i<count-1;i++){
   const step=steps.nth(i);
   assert(await step.isVisible());
-  assert(await next.isDisabled());
+  assert.equal(await back.isVisible(),i>0);
+  assert.equal(await form.locator('[type="submit"]').isVisible(),false);
   await step.locator('.quiz-option').first().click();
-  assert(await next.isEnabled());
-  await next.click();
+  await steps.nth(i+1).waitFor({state:'visible'});
+  assert.equal(await form.locator('progress').evaluate(el=>el.value),i+2);
  }
  assert(await steps.last().isVisible());
+ assert(await form.locator('[type="submit"]').isVisible());
  assert(await form.locator('input[name="consent"]').isChecked());
- await form.locator('.back-button').click();
- assert(await steps.nth(count-2).locator('input[type="radio"]').first().isChecked());
- assert(await next.isEnabled());
+ await back.click();
+ const previous=steps.nth(count-2);
+ assert(await previous.locator('input[type="radio"]').first().isChecked());
+ await previous.locator('.quiz-option').first().click();
+ await steps.last().waitFor({state:'visible'});
+ await back.click();
+ await previous.locator('input[type="radio"]').last().press('Enter');
+ await steps.last().waitFor({state:'visible'});
+ assert(await previous.locator('input[type="radio"]').last().isChecked());
  await form.evaluate(el=>el.reset());
  await steps.first().waitFor({state:'visible'});
  assert.equal(await form.locator('input[type="radio"]:checked').count(),0);
- assert(await next.isDisabled());
+ assert.equal(await back.isVisible(),false);
  assert(await form.locator('input[name="consent"]').isChecked());
 }
 
@@ -373,93 +384,152 @@ async function checkInteractions(browser){
  await context.close();
 }
 
-// Isolated Callibri-shaped controls let CI exercise visitor intent without contacting a vendor.
+// Exercise both estimates locally. No lead or tracking requests leave the fixture.
 async function checkQuizInvitations(context){
- for(const [width,mode] of [[640,'inline'],[1280,'inline'],[375,'modal'],[640,'manual'],[1280,'outside'],[640,'existing'],[640,'unknown']]){
+ for(const width of widths){
   const p=await context.newPage();
   p.setDefaultTimeout(7500);
   const errors=[];p.on('pageerror',err=>errors.push(err.message));
-  await p.setViewportSize({width,height:900});
-  await p.goto(mode==='modal'?'https://interaction.test/otdelka-balkonov/':'https://interaction.test/');
-  const chat=p.locator('callibri-online-chat-container');
-  const opened=p.locator('callibri-online-chat-container.callibri_opened');
-  const button=p.locator('callibri-online-chat-outside-icon .outer');
-  await p.evaluate(({width,mode})=>{
-   const icon=document.createElement('callibri-online-chat-outside-icon');
-   const panel=document.createElement('callibri-online-chat-container');
-   const toggle=document.createElement('button');toggle.className='outer';toggle.textContent='Chat';
-   icon.style.cssText='position:fixed;left:2px;bottom:2px;z-index:99999';
-   icon.attachShadow({mode:'open'}).append(toggle);
-   const close=document.createElement('button');close.className='close-button';close.textContent='Close';close.hidden=width>700;
-   if(mode!=='unknown')panel.attachShadow({mode:'open'}).append(close);
-   const setOpen=value=>{for(const element of [icon,panel])element.classList.toggle('callibri_opened',value);};
-   toggle.onclick=()=>setOpen(!panel.classList.contains('callibri_opened'));
-   close.onclick=()=>setOpen(false);
-   if(mode==='existing')setOpen(true);
-   document.body.append(icon,panel);
-  },{width,mode});
-  if(mode==='modal')await p.locator('[data-quiz-open]').first().evaluate(el=>el.click());
-  else if(mode!=='outside')await p.locator('#quiz').scrollIntoViewIfNeeded();
-  if(mode==='manual')await button.click();
-  else if(mode!=='existing')await chat.evaluate(el=>{
-   document.querySelector('callibri-online-chat-outside-icon').classList.add('callibri_opened');
-   el.classList.add('callibri_opened');
+  await p.setViewportSize({width,height:width===320?568:844});
+  await p.goto('https://interaction.test/');
+  const launch=p.locator('.ab-mini-launch'),panel=p.locator('#ab-mini-panel');
+  const vendorHidden=await p.evaluate(()=>{
+   return ['callibri-online-chat-outside-icon','callibri-online-chat-container'].every(tag=>{
+    const el=document.createElement(tag);el.className='callibri_opened';
+    el.style.cssText='display:block;position:fixed;inset:0;z-index:99999';
+    document.body.append(el);
+    return getComputedStyle(el).display==='none';
+   });
   });
-  if(mode==='inline'||mode==='modal'){
-   await opened.waitFor({state:'detached'});
-   const section=mode==='modal'?'#quiz-modal':'#quiz';
-   if(mode==='modal'){
-    await checkConsultation(p.locator(section+' form[data-lead-form="quiz"]'));
-    await p.keyboard.press('Escape');
-   }else{
-    const form=p.locator('#quiz form[data-inline-estimate]');
-    const stage=name=>form.locator('[data-estimate-stage="'+name+'"]');
-    const back=form.locator('.back-button');
-    const shown=async(name,n)=>{
-     await stage(name).waitFor({state:'visible'});
-     assert.equal(await form.locator('progress').evaluate(el=>el.value),n);
-     assert.equal(await form.locator('[type="submit"]').isVisible(),name==='contact');
-    };
-    assert.equal(await form.locator('.quiz-next-button').count(),0);
-    await shown('object',1);
-    const chosen=form.locator('input[type="radio"]:checked');
-    assert.equal(await chosen.count(),0);
-    await stage('object').locator('label').first().click();
-    await shown('goal',2);
-    await back.click();
-    await shown('object',1);
-    await stage('object').locator('label').nth(1).click();
-    await shown('goal',2);
-    await stage('goal').locator('label').nth(1).click();
-    await shown('timing',3);
-    assert.equal(await stage('timing').locator('input:checked').count(),0);
-    await stage('timing').locator('input').nth(1).press('Space');
-    await shown('gift',4);
-    assert.equal(await stage('gift').locator('input:checked').count(),0);
-    await back.click();
-    await shown('timing',3);
-    assert.equal(await stage('timing').locator('input:checked').inputValue(),'В течение недели');
-    await stage('timing').locator('input:checked').press('Enter');
-    await shown('gift',4);
-    await stage('gift').locator('label').last().click();
-    await shown('contact',5);
-    assert(await form.locator('[name=consent]').isChecked());
-    assert.equal(await form.locator('[name=object]:checked').inputValue(),'Лоджия');
-    assert.equal(await form.locator('[name=gift]:checked').inputValue(),'Подарочная карта');
-    await back.click();
-    await shown('gift',4);
-    await stage('gift').locator('input:checked').press('Space');
-    await shown('contact',5);
-    await form.evaluate(el=>el.reset());
-    await shown('object',1);
-    assert.equal(await chosen.count(),0);
+  assert(vendorHidden);
+  assert.equal(await p.locator('.quiz-next-button').count(),0);
+  await launch.waitFor({state:'visible'});
+  assert.equal(await launch.locator('small').textContent(),'6 вопросов за 1 минуту');
+  await launch.click();
+  const mini=panel.locator('form');
+  const questions=panel.locator('[data-question]');
+  assert.equal(await questions.count(),6);
+  assert.equal(await panel.locator('[aria-pressed=true]').count(),0);
+  assert.equal(await mini.locator('[name=name]').count(),0);
+  const stepCount=panel.locator('.ab-mini-progress span');
+  const inside=()=>panel.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
+  });
+  for(let i=0;i<6;i++){
+   const current=questions.nth(i);
+   await current.waitFor({state:'visible'});
+   assert(await inside(),'Widget outside viewport '+width+' step '+i);
+   assert.equal(await stepCount.textContent(),'Шаг '+(i+1)+' из 7');
+   if(i===2){
+    assert.equal(await current.locator('h3').textContent(),'Какая длина лоджии?');
+    await panel.locator('.ab-mini-close').click();
+    assert.equal(await launch.locator('small').textContent(),'Продолжить · Шаг 3 из 7');
+    await launch.click();
+    await panel.locator('.ab-mini-back').click();
+    assert.equal(await questions.nth(1).locator('[aria-pressed=true]').count(),1);
+    await questions.nth(1).locator('[aria-pressed=true]').click();
+    await current.waitFor({state:'visible'});
    }
-   await button.click();
+   await current.locator('[data-answer]').nth(i===0||i===5?1:0).click();
   }
-  assert.equal(await opened.count(),1,mode+' must keep the chat available');
+  await mini.waitFor({state:'visible'});
+  assert(await inside(),'Widget contacts outside viewport '+width);
+  assert.equal(await stepCount.textContent(),'Шаг 7 из 7');
+  assert.equal(await panel.locator('.ab-mini-progress strong').textContent(),'100%');
+  const submit=mini.locator('[type=submit]'),consentBox=mini.locator('[name=consent]');
+  assert(await submit.isDisabled());
+  assert(await consentBox.isChecked());
+  await mini.locator('[name=phone]').fill('+7 (999) 000-00-00');
+  await consentBox.uncheck();
+  assert(await submit.isDisabled());
+  await consentBox.check();
+  let miniPayload;
+  await p.route('https://interaction.test/disabled',route=>{
+   miniPayload=route.request().postDataJSON();
+   return route.fulfill({json:{ok:true,mode:'preview'}});
+  });
+  await submit.click();
+  await mini.locator('.thank-you').waitFor();
+  assert.equal(miniPayload.variant,'mini-estimate');
+  assert.equal(miniPayload.form,'callback');
+  assert.equal(miniPayload.consent,true);
+  assert.equal(Object.hasOwn(miniPayload,'name'),false);
+  assert.match(miniPayload.calculation,/Лоджия.*Всё под ключ.*меньше 3 м.*Москва.*Как можно скорее.*Telegram/);
+  await p.keyboard.press('Escape');
+  await panel.waitFor({state:'hidden'});
+  await p.unroute('https://interaction.test/disabled');
+  await p.locator('#quiz').scrollIntoViewIfNeeded();
+  const form=p.locator('#quiz form[data-inline-estimate]');
+  const stage=name=>form.locator('[data-estimate-stage="'+name+'"]');
+  const back=form.locator('.back-button');
+  const shown=async(name,n)=>{
+   await stage(name).waitFor({state:'visible'});
+   assert.equal(await form.locator('progress').evaluate(el=>el.value),n);
+   assert.equal(await form.locator('[type="submit"]').isVisible(),name==='contact');
+  };
+  assert.equal(await form.locator('.quiz-next-button').count(),0);
+  await shown('object',1);
+  const chosen=form.locator('input[type="radio"]:checked');
+  assert.equal(await chosen.count(),0);
+  await stage('object').locator('label').first().click();
+  await shown('goal',2);
+  await back.click();
+  await shown('object',1);
+  await stage('object').locator('label').nth(1).click();
+  await shown('goal',2);
+  await stage('goal').locator('label').nth(1).click();
+  await shown('timing',3);
+  assert.equal(await stage('timing').locator('input:checked').count(),0);
+  await stage('timing').locator('input').nth(1).press('Space');
+  await shown('gift',4);
+  assert.equal(await stage('gift').locator('input:checked').count(),0);
+  await back.click();
+  await shown('timing',3);
+  assert.equal(await stage('timing').locator('input:checked').inputValue(),'В течение недели');
+  await stage('timing').locator('input:checked').press('Enter');
+  await shown('gift',4);
+  await stage('gift').locator('label').last().click();
+  await shown('contact',5);
+  assert.equal(await form.locator('[name="name"]').count(),0);
+  const phone=stage('contact').locator('input[name=phone]');
+  assert(await phone.evaluate(el=>el===document.activeElement&&Math.abs(el.getBoundingClientRect().width-el.closest('.field-row').getBoundingClientRect().width)<1));
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+  assert(await form.locator('[name=consent]').isChecked());
+  const consent=form.locator('[name=consent]');
+  assert.notEqual(await consent.evaluate(el=>getComputedStyle(el,'::before').content),'none');
+  await consent.uncheck();
+  assert.equal(await consent.evaluate(el=>getComputedStyle(el,'::before').content),'none');
+  await consent.check();
+  assert.equal(await form.locator('[name=object]:checked').inputValue(),'Лоджия');
+  assert.equal(await form.locator('[name=gift]:checked').inputValue(),'Подарочная карта');
+  await back.click();
+  await shown('gift',4);
+  await stage('gift').locator('input:checked').press('Space');
+  await shown('contact',5);
+  if(width===640){
+   await form.evaluate(el=>el.reset());
+   await shown('object',1);
+   assert.equal(await chosen.count(),0);
+  }else{
+   await phone.fill('+7 (999) 000-00-00');
+   let payload;
+   await p.route('https://interaction.test/disabled',route=>{
+    payload=route.request().postDataJSON();
+    return route.fulfill({json:{ok:true,mode:'preview'}});
+   });
+   await form.locator('[type=submit]').click();
+   await form.locator('.thank-you').waitFor();
+   assert.equal(payload.form,'quiz');
+   assert.equal(payload.variant,'inline-estimate');
+   assert.equal(Object.hasOwn(payload,'name'),false);
+   assert.equal(payload.phone.replace(/\D/g,''),'79990000000');
+   assert.equal(payload.gift,'Подарочная карта');
+   assert.equal(payload.consent,true);
+  }
   assert.deepEqual(errors,[]);
   await p.close();
-  console.log('Quiz invitation check passed: '+mode+' '+width+'px');
+  console.log('Floating and inline quizzes passed: '+width+'px');
  }
 }
 

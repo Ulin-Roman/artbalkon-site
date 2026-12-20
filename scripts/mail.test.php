@@ -54,6 +54,36 @@ try {
     $invalid=$base; $invalid['trigger']='exit-intent'; fails(fn()=>normalize_mail_lead($invalid,$options),InvalidArgumentException::class);
     $quiz = $base; $quiz['form']='quiz';
     fails(fn()=>normalize_mail_lead($quiz,$options),InvalidArgumentException::class);
+    $estimate = $quiz + ['variant'=>'inline-estimate','service'=>'Остекление','object'=>'Балкон','timing'=>'Пока выбираю','gift'=>'Тёплый пол','detail'=>'Зона отдыха'];
+    $estimate['requestId']='cccccccc-1234-1234-1234-123456789abc';
+    unset($estimate['name']);
+    $lead = normalize_mail_lead($estimate,$options);
+    check(!array_key_exists('name',$lead),'Estimate fabricated a name');
+    $before=count($calls);
+    check(deliver_mail_lead($lead,$sender,$dir,'127.0.0.5')['ok'],'Phone-only estimate rejected');
+    $mail=$calls[$before][2];
+    check(!str_contains($mail,'Имя:') && str_contains($mail,'Телефон: +79991234567'),'Invalid estimate contacts');
+    check(str_contains($mail,'Тёплый пол') && str_contains($mail,'Зона отдыха'),'Missing estimate answers');
+    foreach (['variant','phone','consent','object','timing','detail','gift'] as $key) {
+        $invalid=$estimate; unset($invalid[$key]);
+        fails(fn()=>normalize_mail_lead($invalid,$options),InvalidArgumentException::class);
+    }
+    foreach (['phone'=>'123','consent'=>false,'website'=>'bot','form'=>'callback','trigger'=>'exit-intent'] as $key=>$value) {
+        $invalid=$estimate; $invalid[$key]=$value;
+        fails(fn()=>normalize_mail_lead($invalid,$options),InvalidArgumentException::class);
+    }
+    $mini=$base+['variant'=>'mini-estimate','calculation'=>'Лоджия · Отделка · Длина 3–4 м · Москва · В течение месяца · Telegram'];
+    $mini['requestId']='dddddddd-1234-1234-1234-123456789abc';
+    unset($mini['name']);
+    $lead=normalize_mail_lead($mini,$options);
+    check(!isset($lead['name']),'Floating estimate fabricated a name');
+    $before=count($calls);
+    check(deliver_mail_lead($lead,$sender,$dir,'127.0.0.6')['ok'],'Floating estimate rejected');
+    check(str_contains($calls[$before][2],$mini['calculation']),'Floating estimate answers missing');
+    foreach (['variant','calculation','phone','consent'] as $key) {
+        $invalid=$mini; unset($invalid[$key]);
+        fails(fn()=>normalize_mail_lead($invalid,$options),InvalidArgumentException::class);
+    }
     $lead = normalize_mail_lead($base,$options);
     fails(fn()=>deliver_mail_lead($lead,fn()=>false,$dir,'127.0.0.2'),RuntimeException::class);
     check(deliver_mail_lead($lead,$sender,$dir,'127.0.0.2')['ok'],'Retry after mail failure failed');
@@ -69,5 +99,5 @@ try {
     $before=count($calls);
     fails(fn()=>deliver_mail_lead($lead,$sender,$dir,'127.0.0.3'),RuntimeException::class);
     check(count($calls)===$before,'Rate limit did not stop mail');
-    echo "Mail handler: five original form flows, automatic phone-only popup, recipient, validation, retry, duplicate and rate limit checks passed.\n";
+    echo "Mail handler: five original form flows, phone-only estimate and popup, recipient, validation, retry, duplicate and rate limit checks passed.\n";
 } finally { foreach(glob($dir.'/*') as $file) unlink($file); rmdir($dir); }

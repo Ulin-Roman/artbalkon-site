@@ -136,7 +136,8 @@ for(const [label,html] of inlineEstimatePages){
  assert.deepEqual(stages.map(stage=>stage.attributes['data-estimate-stage']),expectedStages,label+': preserve the ordered calculation stages');
  assert.deepEqual(stages.map(stage=>stage.attributes['data-step']),expectedStages.map((_,index)=>String(index)),label+': preserve consecutive navigation');
  assert.deepEqual(stages.map(stage=>Object.hasOwn(stage.attributes,'hidden')),expectedStages.map((_,index)=>index!==0),label+': only the first step starts visible');
- for(const name of ['service','object','timing','detail','gift','name','phone','consent'])assert.ok(form.includes('name="'+name+'"'),label+': preserve '+name);
+ for(const name of ['service','object','timing','detail','gift','variant','phone','consent'])assert.ok(form.includes('name="'+name+'"'),label+': preserve '+name);
+ assert.doesNotMatch(form,/name="name"|Ваше имя|Как к вам обращаться/,label+': phone-only estimate');
  const giftStage=stages.at(-2),finalStage=stages.at(-1);
  assert.equal(finalStage.attributes['data-estimate-stage'],'contact',label+': contacts are the final separate stage');
  for(const stage of stages.slice(0,-2))assert.doesNotMatch(stage.body,/\bname="gift"/,label+': gifts belong to their own step');
@@ -146,7 +147,7 @@ for(const [label,html] of inlineEstimatePages){
  assert.deepEqual(new Set(gifts.map(input=>input.value)),new Set(['Светильник и розетки','Тёплый пол','Потолочная сушилка','Подарочная карта']),label+': preserve the four gifts');
  assert.ok(gifts.every(input=>input.name==='gift'&&input.type==='radio'&&input.required),label+': the gift step contains only gift choices');
  assert.equal(gifts.find(input=>input.value==='Подарочная карта')['data-estimate-photo'],'gift-4',label+': gift card uses its dedicated preview');
- for(const name of ['name','phone','consent'])assert.ok(finalStage.body.includes('name="'+name+'"'),label+': contact step preserves '+name);
+ for(const name of ['phone','consent'])assert.ok(finalStage.body.includes('name="'+name+'"'),label+': contact step preserves '+name);
  assert.doesNotMatch(finalStage.body,/\bname="gift"/,label+': contacts do not repeat gifts');
  const section=html.match(/<section\b(?=[^>]*\bproject-estimate-section\b)[^>]*>[\s\S]*?<\/section>/)?.[0];
  assert.ok(section,label+': keep the estimate section');

@@ -30,6 +30,8 @@ test('consultations start with no answers, checked consent and empty contacts',(
   const inputs=[...markup.matchAll(/<input\b([^>]*)>/g)].map(([,tag])=>Object.fromEntries([...tag.matchAll(/(?:^|\s)([\w:-]+)(?:="([^"]*)")?/g)].map(([,key,value])=>[key,value===undefined?true:value])));
   const radios=inputs.filter(input=>input.type==='radio'),names=[...new Set(radios.map(input=>input.name))];
   assert.ok(names.length,label+': question choices exist');
+  assert.doesNotMatch(markup,/quiz-next|>Далее/u,label+': consultations advance on selection');
+  assert.match(markup,/class="back-button"[^>]+hidden/,label+': no back button on the first step');
   for(const name of names){
    const group=radios.filter(input=>input.name===name);
    assert.ok(group.every(input=>input.required),label+': '+name+' remains required');
@@ -86,7 +88,7 @@ test('callback and portfolio requests are accepted with bounded project context'
 });
 
 
-test('only automatic callback popup accepts a phone without a name',()=>{
+test('callback popup accepts a phone without a name and keeps its trigger',()=>{
  const input={...valid(),form:'callback-popup',trigger:'exit-intent'};delete input.name;
  const lead=validateLead(input);
  assert.equal(lead.form,'callback-popup');assert.equal(lead.phone,'+79990000000');assert.equal(Object.hasOwn(lead,'name'),false);assert.equal(lead.trigger,'exit-intent');
@@ -96,6 +98,23 @@ test('only automatic callback popup accepts a phone without a name',()=>{
  for(const form of ['callback','contact','quiz','transformation'])for(const name of [undefined,'',' '])assert.throws(()=>validateLead({...input,form,name}),form+': keep name required');
  for(const bad of [{consent:false},{website:'bot'},{phone:'123'},{name:null},{name:1},{name:'x'.repeat(71)},{trigger:'unknown'},{trigger:null},{calculation:'Размеры'}])assert.throws(()=>validateLead({...input,...bad}));
  assert.throws(()=>validateLead({...valid(),form:'callback',trigger:'exit-intent'}));
+});
+
+test('floating estimate collects six answers and a phone without a name',()=>{
+ const html=shellWithQuiz(renderHome(),{path:'/'});
+ const widget=html.match(/<aside class="ab-mini"[\s\S]*?<\/aside>/)?.[0];
+ assert.ok(widget);
+ assert.deepEqual([...widget.matchAll(/data-question="([^"]+)"/g)].map(m=>m[1]),['object','service','length','location','timing','channel']);
+ assert.doesNotMatch(widget,/aria-pressed="true"|name="name"|>Далее/u);
+ assert.match(widget,/name="variant" value="mini-estimate"/);
+ assert.match(widget,/name="consent" type="checkbox" required checked/);
+ const input={requestId:randomUUID(),form:'callback',variant:'mini-estimate',phone:valid().phone,consent:true,calculation:'Лоджия · Отделка · Длина 3–4 м · Москва · В течение месяца · Telegram'};
+ const lead=validateLead(input);
+ assert.equal(Object.hasOwn(lead,'name'),false);
+ assert.equal(lead.calculation,input.calculation);
+ for(const bad of [{calculation:undefined},{calculation:' '},{variant:undefined},{form:'contact'},{consent:false},{phone:'123'},{website:'bot'}]){
+  assert.throws(()=>validateLead({...input,...bad}));
+ }
 });
 
 test('new landing consultations preserve the service and allow the matching object',()=>{
@@ -156,16 +175,15 @@ test('home calculation quiz preserves photos, ordered questions, gifts and valid
   assert.equal(finalStage.attributes['data-estimate-stage'],'contact',label+': contacts are the final separate stage');
   for(const stage of stages.slice(0,-2))assert.ok(!stage.inputs.some(input=>input.name==='gift'),label+': gifts wait until their own stage');
   for(const stage of stages.slice(0,-1))assert.ok(!stage.inputs.some(input=>['name','phone','consent'].includes(input.name)),label+': contacts wait until after the gift choice');
-  for(const name of ['name','phone','consent'])assert.deepEqual(finalStage.inputs.filter(input=>input.name===name),fields(name),label+': '+name+' belongs only to the contact stage');
+  for(const name of ['phone','consent'])assert.deepEqual(finalStage.inputs.filter(input=>input.name===name),fields(name),label+': '+name+' belongs only to the contact stage');
   assert.ok(!finalStage.inputs.some(input=>input.name==='gift'),label+': the contact stage does not repeat gifts');
   const consent=fields('consent');
   assert.equal(consent.length,1,label+': one consent checkbox');
   assert.ok(consent[0].type==='checkbox'&&consent[0].required&&consent[0].checked&&!consent[0].disabled,label+': consent starts checked and remains editable and required');
-  for(const name of ['name','phone']){
-   const contacts=fields(name);
-   assert.equal(contacts.length,1,label+': one '+name+' field');
-   assert.ok(contacts[0].required&&contacts[0].type!=='hidden',label+': '+name+' is a required contact field');
-  }
+  assert.equal(fields('name').length,0,label+': omit the name field');
+  assert.equal(fields('phone').length,1,label+': one phone field');
+  assert.ok(fields('phone')[0].required&&fields('phone')[0].type==='tel',label+': require the phone number');
+  assert.deepEqual(fields('variant').map(field=>field.value),['inline-estimate']);
   const previews=[...markup.matchAll(/<figure\b([^>]*)>/g)].map(([,tag])=>attributes(tag)).filter(tag=>tag['data-estimate-preview']);
   const previewKeys=previews.map(tag=>tag['data-estimate-preview']);
   assert.deepEqual(previews.filter(tag=>!Object.hasOwn(tag,'hidden')).map(tag=>tag['data-estimate-preview']),[(knownObject?details:object)[0]['data-estimate-photo']],label+': show the first preview before an answer is selected');
@@ -191,9 +209,15 @@ test('home calculation quiz preserves photos, ordered questions, gifts and valid
   assert.equal(next,undefined,label+': choosing an answer advances the calculation without a Next button');
   assert.equal(submit.length,1,label+': one final submit action');
   assert.ok(submit[0].hidden,label+': submission is hidden before contacts');
-  const input={...valid(),service:service[0].value,object:object[0].value,timing:timing[0].value,gift:gifts[0].value};
+  const input={...valid(),variant:fields('variant')[0].value,service:service[0].value,object:object[0].value,timing:timing[0].value,gift:gifts[0].value};
+  delete input.name;
+  for(const bad of [{variant:undefined},{form:'callback'},{gift:undefined},{detail:undefined},{trigger:'exit-intent'},{phone:'123'},{website:'bot'}]){
+   assert.throws(()=>validateLead({...input,detail:details[0].value,...bad}),label+': reject an invalid estimate');
+  }
   for(const detail of details)for(const objectValue of object.map(input=>input.value))for(const timingValue of timing.map(input=>input.value))for(const gift of gifts){
    const lead=validateLead({...input,object:objectValue,timing:timingValue,detail:detail.value,gift:gift.value});
+   assert.equal(Object.hasOwn(lead,'name'),false);
+   assert.equal(lead.phone,'+79990000000');
    assert.equal(lead.service,service[0].value,label+': service is accepted by the backend');
    assert.equal(lead.object,objectValue,label+': selected object survives validation');
    assert.equal(lead.timing,timingValue,label+': selected timing survives validation');
