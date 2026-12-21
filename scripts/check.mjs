@@ -112,13 +112,11 @@ for(const [label,html,service] of consultationPages){
  assert.doesNotMatch(html,/\bdata-inline-estimate\b|\bproject-estimate-section\b/,label+': the new calculation block is exclusive to the home page');
  const blocks=[...html.matchAll(/<section\b(?=[^>]*\bid="quiz")[^>]*>[\s\S]*?<\/section>/g)];
  assert.equal(blocks.length,1,label+': keep one existing consultation block');
- const withGift=service.slug==='holodnoe-osteklenie';
- assert.equal(blocks[0][0],quiz(service,{consultation:true,withGift}),label+': retain the service-specific consultation');
- assert.doesNotMatch(blocks[0][0],/data-estimate-stage|data-estimate-preview/,label+': keep the consultation layout');
- if(withGift){
-  assert.match(blocks[0][0],/data-total-steps="4"/,label+': the gift has a separate step before contacts');
-  assert.equal((blocks[0][0].match(/name="gift"/g)||[]).length,4,label+': offer four promotional gifts');
- }else assert.doesNotMatch(blocks[0][0],/name="gift"/,label+': other service questions remain unchanged');
+ const block=blocks[0][0];
+ assert.equal(block,quiz(service,{sharedQuestions:true}),label+': render the shared service consultation');
+ assert.doesNotMatch(block,/data-estimate-stage|data-estimate-preview|name="gift"|quiz-next-button|>Далее/u,label+': keep the consultation layout and advance on selection');
+ assert.match(block,/<form\b(?=[^>]*\bdata-shared-questions\b)(?=[^>]*\bdata-lead-form="quiz")(?=[^>]*\bdata-total-steps="7")/,label+': six questions followed by contact details');
+ assert.deepEqual([...block.matchAll(/<fieldset\b[^>]*\bdata-step="(\d+)"/g)].map(m=>Number(m[1])),[0,1,2,3,4,5,6],label+': consecutive consultation steps');
 }
 const inlineEstimatePages=[['home',homeHtml]];
 assert.equal(inlineEstimatePages.length,1,'Only the home page uses the new calculation quiz');
@@ -965,7 +963,7 @@ for(const [index,project] of featuredLoggias.entries()){
 }
 const repairConsultation=quizSection(repairMarkup);
 assert.ok(repairConsultation?.includes('type="hidden" name="service" value="Остекление и отделка балконов и лоджий"'),'Repair consultation must preserve the repair service');
-assert.equal(repairConsultation,quiz(repairService,{consultation:true}),'Repair page must retain its previous consultation block');
+assert.equal(repairConsultation,quiz(repairService,{sharedQuestions:true}),'Repair page must use the shared consultation questions');
 const repairQuizModal=quizModal(repairService);
 assert.ok(repairQuizModal.includes('Какой объект нужно остеклить и отделать?'),'Repair consultation modal must retain its object question');
 assert.ok(!repairQuizModal.includes('Что нужно отделать'),'Repair consultation modal must not use the finishing question');
