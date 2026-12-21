@@ -45,7 +45,7 @@ export function miniEstimate(consent,uiIcon,service,esc){
  const questions=[
   ...estimateQuestions(service),
   ['location','Где находится объект?',['Москва','Московская область']],
-  ['timing','Когда планируете начать работы?',['Как можно скорее','В течение месяца','Через 2–3 месяца','Пока прицениваюсь']],
+  ['timing','Когда планируете?',['Как можно скорее','В течение месяца','Через 2–3 месяца','Пока прицениваюсь']],
   ['channel','Как удобнее получить расчёт?',channels.map(([label])=>label)]
  ];
  return `<aside class="ab-mini" data-topic="${esc(service?.title||'')}" aria-label="Быстрый расчёт" hidden>
