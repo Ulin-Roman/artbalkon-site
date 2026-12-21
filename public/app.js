@@ -53,6 +53,7 @@ import {promotionMonth} from './promotion-month.mjs';
   return {href:'tel:+74951653905',text:'+7 (495) 165-39-05'};
  }
  function appendContactEmail(container){
+  if(container.closest('#retention-modal'))return;
   const email=$('footer a.phone-mail');
   if(email)container.append(email.cloneNode(true));
  }
