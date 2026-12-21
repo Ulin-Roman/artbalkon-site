@@ -107,6 +107,16 @@ try{
     });
     assert.deepEqual(hero,{offGrid:[],aligned:true,count:4,last:'Вывозим мусор после работ',checks:true,ordered:true,clear:true,fits:true,mobile:true},file+' benefits at '+width+'px: '+JSON.stringify(hero));
    }
+   const legal=await pages[1].evaluate(()=>{
+    const footer=document.querySelector('footer');
+    const links=[...footer.querySelectorAll('.footer-grid > :first-child > p + .footer-legal a')];
+    const visible=links.every(a=>{
+     const r=a.getBoundingClientRect();
+     return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth+1;
+    });
+    return {hrefs:links.map(a=>a.getAttribute('href')),visible,compact:footer.children.length===1&&!footer.querySelector('.footer-bottom')};
+   });
+   assert.deepEqual(legal,{hrefs:['https://romanulin.ru/','/privacy/','/consent/'],visible:true,compact:true},file+' footer at '+width+'px');
    const badEmail=await pages[1].evaluate(()=>{
     if(document.querySelector('.site-header a[href^="mailto:"]'))return 'header';
     const links=Array.from(document.querySelectorAll('a[href^="tel:"]')).filter(a=>!a.closest('.site-header'));
@@ -116,6 +126,12 @@ try{
      const where=phone.className||phone.parentElement.parentElement.className;
      if(!email?.matches('a.phone-mail[href="mailto:balkonart@yandex.ru"]')||email.textContent!=='balkonart@yandex.ru')return 'link '+where;
      if(getComputedStyle(email).textDecorationLine!=='none')return 'decoration '+where;
+     if(phone.closest('.footer-grid')){
+      for(const link of [phone,email]){
+       const icon=getComputedStyle(link,'::before');
+       if(icon.content==='none'||icon.maskImage==='none'||icon.width!=='20px'||icon.height!=='20px'||link.scrollWidth>link.clientWidth+1)return 'footer icon '+where;
+      }
+     }
      if(!phone.getClientRects().length||phone.closest('.mobile-menu'))continue;
      email.scrollIntoView({block:'center',behavior:'instant'});
      const r=email.getBoundingClientRect(),p=phone.getBoundingClientRect();
@@ -318,6 +334,7 @@ async function checkInteractions(browser){
     return targets.length;
    },info.phones[0]);
    assert.equal(swapped,initialPhones.count);
+   assert(await p.locator('.footer-grid a.phone').evaluate(el=>getComputedStyle(el,'::before').maskImage!=='none'),'Footer phone icon survives number replacement');
    assert.deepEqual(await checkPhones(),initialPhones);
    assert.equal(await p.locator('#comparison-title').textContent(),info.lastTitle);
    await gallery.locator('.comparison-next').click();
