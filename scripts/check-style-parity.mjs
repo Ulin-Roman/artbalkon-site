@@ -119,7 +119,8 @@ try{
    assert.deepEqual(legal,{hrefs:['https://romanulin.ru/','/privacy/','/consent/'],visible:true,compact:true},file+' footer at '+width+'px');
    const badEmail=await pages[1].evaluate(()=>{
     if(document.querySelector('.site-header a[href^="mailto:"]'))return 'header';
-    const links=Array.from(document.querySelectorAll('a[href^="tel:"]')).filter(a=>!a.closest('.site-header'));
+    if(document.querySelector('#retention-modal a[href^="mailto:"]'))return 'callback popup';
+    const links=Array.from(document.querySelectorAll('a[href^="tel:"]')).filter(a=>!a.closest('.site-header,#retention-modal'));
     if(!links.length||links.length!==document.querySelectorAll('a.phone-mail').length)return 'count';
     for(const phone of links){
      const email=(phone.closest('.quiz-phone,.header-direct')||phone).nextElementSibling;
@@ -311,7 +312,7 @@ async function checkInteractions(browser){
    const checkPhones=()=>p.evaluate(()=>{
     const links=[...document.querySelectorAll('a[href^="tel:"]')];
     const addresses=[...document.querySelectorAll('a.phone-mail')];
-    if(document.querySelector('header a[href^="mailto:"]')||addresses.length!==links.filter(a=>!a.closest('header')).length||addresses.some(a=>a.href!=='mailto:balkonart@yandex.ru'||a.textContent!=='balkonart@yandex.ru'))return {invalidMail:true};
+    if(document.querySelector(':is(header,#retention-modal) a[href^="mailto:"]')||addresses.length!==links.filter(a=>!a.closest('header,#retention-modal')).length||addresses.some(a=>a.href!=='mailto:balkonart@yandex.ru'||a.textContent!=='balkonart@yandex.ru'))return {invalidMail:true};
     const invalid=links.filter(a=>a.textContent.replace(/\D/g,'')!==a.href.replace(/\D/g,'')||a.dataset.event!=='phone_click');
     const labels=[...document.querySelectorAll('.quiz-phone')];
     const invalidLabels=labels.filter(label=>!label.querySelector('strong > a[href^="tel:"]')||!label.textContent.includes('Или просто позвоните'));
