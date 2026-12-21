@@ -123,6 +123,7 @@ const heroBenefits=()=>`<ul class="hero-benefits" aria-label="Преимущес
  <li>Замер и смета бесплатно</li>
  <li>Фиксируем стоимость в договоре</li>
  <li>Гарантия до 5 лет по договору</li>
+ <li>Вывозим мусор после работ</li>
 </ul>`;
 const companyTrust=()=>`<div class="landing-trust company-trust" role="group" aria-label="ArtBalkon в цифрах"><div class="trust-item">${uiIcon('trophy','trust-icon')}<div class="trust-copy"><strong>15 лет</strong><span>опыта команды</span></div></div><div class="trust-item">${uiIcon('balcony','trust-icon')}<div class="trust-copy"><strong>1 250+</strong><span>готовых проектов</span></div></div><div class="trust-item">${uiIcon('shield','trust-icon')}<div class="trust-copy"><strong>до 5 лет</strong><span>гарантии по договору</span></div></div></div>`;
 const campaignOffer=()=>'<!-- campaign-offer-slot -->';
