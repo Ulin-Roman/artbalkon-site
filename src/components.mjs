@@ -1,4 +1,4 @@
-import {miniEstimate} from './mini-estimate.mjs';
+import {miniEstimate,miniQuestions} from './mini-estimate.mjs';
 import {retentionPopupStyles} from './retention-popup-styles.mjs';
 import {newGlazingNavigation,newFinishingNavigation,showHeroPrices} from './landing-pages.mjs';
 import {finishingCalculator} from './finishing-calculator.mjs';
@@ -298,13 +298,27 @@ const quizContext=subject=>{
  if(subject.type&&subject.title)return exactQuiz('Рассчитайте стоимость похожего проекта','ПОХОЖИЙ ПРОЕКТ','Лоджия',subject.type);
  return exactQuiz('Рассчитайте стоимость работ','ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ','Балкон',subject.title||'Комплекс работ');
 };
-export function quiz(subject=null,{consultation=true,withGift=false,withGlazingChoice=false}={}){const context=quizContext(subject);const questions=[
+function consultationQuestions(subject){
+ const {questions,channels}=miniQuestions(uiIcon,subject);
+ return questions.map(([key,title,values])=>{
+  const options=key==='channel'?values.map((label,i)=>({label,value:label,icon:channels[i][2]})):values;
+  return question(title,key==='service'?'work':key,options);
+ });
+}
+
+export function quiz(subject=null,{consultation=true,withGift=false,withGlazingChoice=false,sharedQuestions=false}={}){
+ const context=quizContext(subject);
+ const steps=sharedQuestions?consultationQuestions(subject):[
  ...(context.questions||[]),
  ...(withGlazingChoice?[question('Какой вариант балкона рассматриваете?','detail',['Холодный балкон','Тёплый балкон'])]:[]),
  question('Когда планируете работы?','timing',['Как можно скорее','В течение недели','В течение месяца','Пока интересуюсь']),
  ...(withGift?[question('Выберите подарок','gift',[{label:'Электрика',value:'Светильник и розетки'},'Тёплый пол','Потолочная сушилка','Подарочная карта'])]:[]),
+ ];
+ const hidden=sharedQuestions?{service:context.hidden?.service||subject.title}:context.hidden;
+ const questions=[
+ ...steps,
  {title:consultation?'Как с вами связаться?':'Куда отправить расчёт?',contact:true}
-];const totalSteps=questions.length,heading=consultation?'Получите консультацию':context.heading,mobileTitle=consultation?'Получить консультацию':'Рассчитать стоимость',eyebrow=consultation?'БЕСПЛАТНАЯ КОНСУЛЬТАЦИЯ':'ПОНЯТНАЯ СТОИМОСТЬ',intro=consultation?'Ответьте на несколько коротких вопросов — менеджер разберётся в задаче и предложит подходящее решение.':'Ответьте только на вопросы, которые влияют на расчёт именно этой услуги.',note=consultation?'Замер и выезд бесплатно. Специалист уточнит детали и подскажет, какие материалы и работы подойдут вашему объекту.':'Замер и выезд бесплатно. После них учтём размеры, материалы и ваши пожелания для точного расчёта.',contactHint=consultation?'Менеджер свяжется с вами, ответит на вопросы и поможет подобрать решение.':'Менеджер уточнит размеры и детали, затем подготовит предварительную стоимость.',submitLabel=consultation?'Получить консультацию':'Получить расчёт';const hiddenFields=Object.entries(context.hidden||{}).map(([name,value])=>`<input type="hidden" name="${esc(name)}" value="${esc(value)}">`).join('');return `<section class="section container cost-calculator-section" id="quiz"><h2 class="quiz-mobile-title">${mobileTitle}</h2><div class="quiz-layout"><div class="quiz-intro"><p class="eyebrow">${eyebrow}</p><h2 id="quiz-title">${heading}</h2><p class="explanatory-subtitle">${intro}</p><div class="quiz-note"><span aria-hidden="true">↗</span><p>${note}</p></div><span class="quiz-phone">Или просто позвоните<br><strong><a href="tel:${company.tel}" data-event="phone_click">${company.phone}</a></strong></span>${phoneMail}</div><form class="quiz-form" data-lead-form="quiz" data-total-steps="${totalSteps}" novalidate>${hiddenFields}<div class="quiz-progress-row"><span>${context.progress}</span><span id="step-count">Шаг 1 из ${totalSteps}</span></div><progress id="quiz-progress" value="1" max="${totalSteps}" aria-label="Прогресс формы">1 из ${totalSteps}</progress>${questions.map((item,i)=>`<fieldset data-step="${i}" ${i?'hidden':''}><legend tabindex="-1">${item.title}</legend>${item.contact?`<p class="step-hint">${contactHint}</p>${contactFields('quiz-consent')}`:`<div class="quiz-options">${item.options.map(option=>`<label class="quiz-option"><input type="radio" name="${item.name}" value="${esc(option.value??option)}" required><span>${esc(option.label??option)}</span><span class="radio-circle" aria-hidden="true"></span></label>`).join('')}</div>`}</fieldset>`).join('')}<p class="form-error" role="alert"></p><div class="quiz-controls"><button type="button" class="back-button" id="quiz-back" disabled hidden>${renderButtonArrow('left')} Назад</button><button type="submit" disabled class="button" id="quiz-submit" hidden>${submitLabel}${consultation?'':` ${buttonArrow}`}</button></div></form></div></section>`;}
+];const totalSteps=questions.length,heading=consultation?'Получите консультацию':context.heading,mobileTitle=consultation?'Получить консультацию':'Рассчитать стоимость',eyebrow=consultation?'БЕСПЛАТНАЯ КОНСУЛЬТАЦИЯ':'ПОНЯТНАЯ СТОИМОСТЬ',intro=consultation?'Ответьте на несколько коротких вопросов — менеджер разберётся в задаче и предложит подходящее решение.':'Ответьте только на вопросы, которые влияют на расчёт именно этой услуги.',note=consultation?'Замер и выезд бесплатно. Специалист уточнит детали и подскажет, какие материалы и работы подойдут вашему объекту.':'Замер и выезд бесплатно. После них учтём размеры, материалы и ваши пожелания для точного расчёта.',contactHint=consultation?'Менеджер свяжется с вами, ответит на вопросы и поможет подобрать решение.':'Менеджер уточнит размеры и детали, затем подготовит предварительную стоимость.',submitLabel=consultation?'Получить консультацию':'Получить расчёт';const hiddenFields=Object.entries(hidden||{}).map(([name,value])=>`<input type="hidden" name="${esc(name)}" value="${esc(value)}">`).join('');return `<section class="section container cost-calculator-section" id="quiz"><h2 class="quiz-mobile-title">${mobileTitle}</h2><div class="quiz-layout"><div class="quiz-intro"><p class="eyebrow">${eyebrow}</p><h2 id="quiz-title">${heading}</h2><p class="explanatory-subtitle">${intro}</p><div class="quiz-note"><span aria-hidden="true">↗</span><p>${note}</p></div><span class="quiz-phone">Или просто позвоните<br><strong><a href="tel:${company.tel}" data-event="phone_click">${company.phone}</a></strong></span>${phoneMail}</div><form class="quiz-form" data-lead-form="quiz" data-total-steps="${totalSteps}"${sharedQuestions?' data-shared-questions':''} novalidate>${hiddenFields}<div class="quiz-progress-row"><span>${context.progress}</span><span id="step-count">Шаг 1 из ${totalSteps}</span></div><progress id="quiz-progress" value="1" max="${totalSteps}" aria-label="Прогресс формы">1 из ${totalSteps}</progress>${questions.map((item,i)=>`<fieldset data-step="${i}" ${i?'hidden':''}><legend tabindex="-1">${item.title}</legend>${item.contact?`<p class="step-hint">${contactHint}</p>${contactFields('quiz-consent')}`:`<div class="quiz-options">${item.options.map(option=>`<label class="quiz-option"><input type="radio" name="${item.name}" value="${esc(option.value??option)}" required>${option.icon||''}<span>${esc(option.label??option)}</span><span class="radio-circle" aria-hidden="true"></span></label>`).join('')}</div>`}</fieldset>`).join('')}<p class="form-error" role="alert"></p><div class="quiz-controls"><button type="button" class="back-button" id="quiz-back" disabled hidden>${renderButtonArrow('left')} Назад</button><button type="submit" disabled class="button" id="quiz-submit" hidden>${submitLabel}${consultation?'':` ${buttonArrow}`}</button></div></form></div></section>`;}
 // The inline estimate collects a goal and contacts together; the consultation modal keeps its quiz.
 const estimateGoal=(label,match)=>({label,match});
 const estimateProfile=subject=>{
@@ -503,7 +517,7 @@ const mergedTurnkeyProjects=()=>{
 const completeProjectSections=(service=null,{home=false}={})=>{
  const items=service?mergedTurnkeyProjects():beforeAfterProjects;
  return `${beforeAfterSection(items,{serviceTitle:service?.title||''})}
-${home?inlineEstimate(service):quiz(service,{consultation:true})}
+${home?inlineEstimate(service):quiz(service,{sharedQuestions:true})}
 ${partnerBrandsSection()}
 ${promotionSection(service||{title:'Балкон или лоджия под ключ'})}
 ${reviewsSection()}
@@ -529,7 +543,7 @@ export function servicePageWithSeo(s,{home=false}={}){
  const thermalSection=thermalInspectionForService(s);
  const thermalAfterMaterials=/^uteplenie-(?:balkonov|lodzhii)$/.test(s.slug);
  const calculationQuiz=quiz(s);
- const scopedQuiz=quiz(s,{consultation:true,withGift:s.slug==='holodnoe-osteklenie'});
+ const scopedQuiz=quiz(s,{sharedQuestions:true});
  const finishingMaterials=(/^otdelka-(?:balkonov|lodzhii)$/.test(s.slug)||s.slug==='osteklenie-i-otdelka-balkonov')?sourceServiceDetailsSection(s):'';
  const finishingOptions=s.slug==='otdelka-balkonov'?finishingStylesSection():'';
  const calculator=s.slug==='osteklenie-kottedzhej'?'':finishingCalculator(phoneMail).replace('CALCULATOR_CONTACT_FIELDS',contactFields('finishing-calc-consent'));
