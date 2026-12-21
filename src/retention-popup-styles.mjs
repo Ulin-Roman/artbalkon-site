@@ -62,7 +62,7 @@ export const retentionPopupStyles=String.raw`/* Kept with popup HTML so cached e
  .retention-photo>img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:50% 16%;border-radius:0}
  .retention-photo::after{content:"";position:absolute;inset:52% 0 0;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 95%);pointer-events:none}
  .retention-copy h2{position:relative;z-index:1;min-height:0;margin-top:-28px;padding:0;font-size:clamp(32px,9vw,40px);font-weight:750;line-height:1.06;letter-spacing:-.045em;text-align:left}
- .retention-title-accent{display:block;color:var(--teal,#00777e)}
+ .retention-title-accent{color:var(--teal,#00777e)}
  .retention-description{min-width:0;margin-top:14px;color:#42545a;font-size:16px;line-height:1.5;text-align:left}
  .retention-description strong{display:block;margin-top:10px;font-weight:650;color:var(--ink,#222727)}
  .retention-form{margin-top:18px}
