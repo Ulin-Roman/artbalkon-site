@@ -40,7 +40,7 @@ callibri-online-chat-container {
   list-style: none;
   text-align: left;
   font-size: clamp(16px, 1.45vw, 19px);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -.018em;
   line-height: 1.45;
 }
