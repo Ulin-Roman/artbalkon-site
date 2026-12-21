@@ -96,7 +96,7 @@ try{
      const stacked=root.classList.contains('insulation-hero');
      return {
       offGrid,aligned:Math.abs(header.left-grid.left)<1 && Math.abs(header.right-grid.right)<1,
-      count:rows.length,
+      count:rows.length,last:rows.at(-1)?.textContent.trim(),
       checks:rows.every(li=>li.clientHeight && parseFloat(getComputedStyle(li,'::before').borderLeftWidth)>0),
       ordered:heading.height>0 && heading.bottom<=list.top && list.bottom<=cta.top && cta.bottom<=ratings.top,
       clear:!root.querySelector('.hero-description,.landing-price,.landing-utp'),
@@ -105,7 +105,7 @@ try{
        (stacked?photo.bottom<=heading.top:ratings.bottom<=photo.bottom+1))
      };
     });
-    assert.deepEqual(hero,{offGrid:[],aligned:true,count:3,checks:true,ordered:true,clear:true,fits:true,mobile:true},file+' benefits at '+width+'px: '+JSON.stringify(hero));
+    assert.deepEqual(hero,{offGrid:[],aligned:true,count:4,last:'Вывозим мусор после работ',checks:true,ordered:true,clear:true,fits:true,mobile:true},file+' benefits at '+width+'px: '+JSON.stringify(hero));
    }
    const badEmail=await pages[1].evaluate(()=>{
     if(document.querySelector('.site-header a[href^="mailto:"]'))return 'header';
