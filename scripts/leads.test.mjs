@@ -22,7 +22,7 @@ test('exact service page skips known object and service questions',()=>{const ma
 test('combined glazing page asks for the object and glazing type',()=>{const service=services.find(item=>item.slug==='osteklenie-balkonov');const markup=quiz(service);assert.match(markup,/data-total-steps="4"/);assert.match(markup,/Что нужно остеклить/);assert.match(markup,/Какое остекление рассматриваете/);assert.match(markup,/type="radio" name="object"/);assert.match(markup,/type="radio" name="service"/);assert.doesNotMatch(markup,/type="hidden" name="object"/);});
 test('service page omits the already known service and uses three steps',()=>{const markup=quiz(services.find(item=>item.slug==='otdelka-balkonov'));assert.match(markup,/data-total-steps="3"/);assert.match(markup,/type="hidden" name="service" value="Отделка"/);assert.match(markup,/Что нужно отделать/);assert.doesNotMatch(markup,/Выберите подарок/);});
 test('furniture quiz supports balconies and loggias',()=>{const markup=quiz(services.find(s=>s.slug==='mebel-dlya-balkona'));assert.match(markup,/Где нужна встроенная мебель/);assert.doesNotMatch(markup,/type="hidden" name="object"/);assert.match(markup,/value="Балкон"/);assert.match(markup,/value="Лоджия"/);for(const object of ['Балкон','Лоджия'])assert.equal(validateLead({...valid(),object,service:'Мебель для балконов и лоджий'}).object,object);});
-test('project consultation keeps the project context',()=>{const markup=quizModal(projects[0]);assert.match(markup,/Получите\s+<br>консультацию/);assert.match(markup,/type="hidden" name="service" value="Утепление и отделка"/);assert.match(markup,/data-total-steps="2"/);});
+test('project consultation keeps the project context',()=>{const markup=quizModal(projects[0]);assert.match(markup,/Получите\s+консультацию/);assert.match(markup,/type="hidden" name="service" value="Утепление и отделка"/);assert.match(markup,/data-total-steps="2"/);});
 
 test('consultations start with no answers, checked consent and empty contacts',()=>{
  const contexts=[['general',quiz()],['home modal',quizModal(null,{withGlazingChoice:true})],['project modal',quizModal(projects[0])],...services.flatMap(service=>[[service.slug,quiz(service,{withGift:service.slug==='holodnoe-osteklenie'})],[service.slug+' modal',quizModal(service)]])];
@@ -244,7 +244,7 @@ test('service routes retain their previous consultation questions and valid lead
   const block=sections[0][0];
   const withGift=service.slug==='holodnoe-osteklenie';
   assert.equal(block,quiz(service,{consultation:true,withGift}),label+': preserve the service-specific block');
-  assert.match(block,/Получите\s+<br>консультацию/,label+': retain consultation copy');
+  assert.match(block,/Получите\s+консультацию/,label+': retain consultation copy');
   assert.doesNotMatch(block,/data-estimate-stage|data-estimate-preview/,label+': preserve the consultation layout');
   if(!withGift)assert.doesNotMatch(block,/name="gift"/,label+': keep the other service questions');
   const inputs=inputsIn(block),fields=name=>inputs.filter(input=>input.name===name);
