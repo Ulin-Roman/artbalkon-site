@@ -6,7 +6,7 @@ export const retentionPopupStyles=String.raw`/* Kept with popup HTML so cached e
 .retention-copy h2,.retention-description,.retention-direct-call{margin:0}
 .retention-modal button,.retention-modal input{font-family:inherit}
 .retention-modal button{cursor:pointer}
-.retention-submit{display:flex;align-items:center;justify-content:center;padding:16px 24px;border:1px solid #00777e;background:var(--primary-button-background,linear-gradient(180deg,#19979e 0%,#008088 32%,#00777e 68%,#00656c 100%));color:#fff;box-shadow:var(--primary-button-shadow,0 7px 16px rgba(0,105,112,.24),inset 0 1px 1px rgba(255,255,255,.32),inset 0 -2px 3px rgba(0,55,60,.18));font-weight:600;line-height:1.25;text-align:center;transition:var(--primary-button-transition,background .18s ease,box-shadow .18s ease,transform .18s ease)}
+.retention-submit{display:flex;align-items:center;justify-content:center;padding:16px 24px;border:1px solid #00777e;background:var(--primary-button-background,linear-gradient(180deg,#19979e 0%,#008088 32%,#00777e 68%,#00656c 100%));color:#fff;box-shadow:var(--primary-button-shadow,0 7px 16px rgba(0,105,112,.24),inset 0 1px 1px rgba(255,255,255,.32),inset 0 -2px 3px rgba(0,55,60,.18));font-weight:600;line-height:1.25;text-align:left;transition:var(--primary-button-transition,background .18s ease,box-shadow .18s ease,transform .18s ease)}
 .retention-submit:hover:not(:disabled){background:var(--primary-button-hover-background,linear-gradient(180deg,#20a0a6 0%,#00838b 32%,#00777e 68%,#005e65 100%));border-color:#006a71;box-shadow:var(--primary-button-hover-shadow,0 9px 20px rgba(0,105,112,.3),inset 0 1px 1px rgba(255,255,255,.38),inset 0 -2px 3px rgba(0,55,60,.18));transform:var(--primary-button-hover-transform,translateY(-1px))}
 .retention-submit:active:not(:disabled){background:var(--primary-button-active-background,linear-gradient(180deg,#00636a 0%,#00777e 100%));box-shadow:var(--primary-button-active-shadow,0 3px 8px rgba(0,105,112,.2),inset 0 2px 4px rgba(0,45,50,.25));transform:translateY(0)}
 .retention-submit:focus-visible{outline:2px solid #00777e;outline-offset:3px}
@@ -61,15 +61,15 @@ export const retentionPopupStyles=String.raw`/* Kept with popup HTML so cached e
  .retention-photo{position:relative;inset:auto;order:-1;flex:none;display:block;width:calc(100% + 44px);height:clamp(230px,75vw,295px);margin:0 -22px;border-radius:24px 24px 0 0;background:#eef2ef;overflow:hidden}
  .retention-photo>img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:50% 16%;border-radius:0}
  .retention-photo::after{content:"";position:absolute;inset:52% 0 0;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 95%);pointer-events:none}
- .retention-copy h2{position:relative;z-index:1;min-height:0;margin-top:-28px;padding:0;font-size:clamp(32px,9vw,40px);font-weight:750;line-height:1.06;letter-spacing:-.045em;text-align:center}
+ .retention-copy h2{position:relative;z-index:1;min-height:0;margin-top:-28px;padding:0;font-size:clamp(32px,9vw,40px);font-weight:750;line-height:1.06;letter-spacing:-.045em;text-align:left}
  .retention-title-accent{display:block;color:var(--teal,#00777e)}
- .retention-description{min-width:0;margin-top:14px;color:#42545a;font-size:16px;line-height:1.5;text-align:center}
+ .retention-description{min-width:0;margin-top:14px;color:#42545a;font-size:16px;line-height:1.5;text-align:left}
  .retention-description strong{display:block;margin-top:10px;font-weight:650;color:var(--ink,#222727)}
  .retention-form{margin-top:18px}
  .retention-phone-field{min-height:54px;border-radius:16px}
  .retention-submit{min-height:54px;margin-top:10px;font-size:18px}
  .retention-form .consent{margin-top:12px;font-size:13px;line-height:1.5}
- .retention-direct-call{display:flex;justify-content:center;align-items:baseline;gap:4px 6px;margin-top:16px;padding-top:14px;border-top:1px solid #e2e5e4;font-size:14px;text-align:center}
+ .retention-direct-call{display:flex;justify-content:flex-start;align-items:baseline;gap:4px 6px;margin-top:16px;padding-top:14px;border-top:1px solid #e2e5e4;font-size:14px;text-align:left}
  .retention-direct-call .phone{display:inline;margin:0;font-size:16px!important;font-weight:700;line-height:1.4}
  .retention-close{position:sticky;float:right;z-index:3;width:36px;height:36px;top:10px;right:auto;margin:10px 10px -46px 0;border-color:transparent;color:#263c45;box-shadow:0 3px 14px rgba(0,34,36,.12)}
 }
