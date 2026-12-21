@@ -83,8 +83,8 @@ callibri-online-chat-container {
   }
   .landing-hero .landing-copy-main > p.hero-description.explanatory-subtitle {
     display: block;
-    margin: 12px auto 0;
-    text-align: center !important;
+    margin: 12px 0 0;
+    text-align: left !important;
     --text-hero: clamp(15px, 4vw, 17px);
     --explanatory-subtitle-color: #fff;
   }
