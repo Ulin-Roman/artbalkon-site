@@ -99,6 +99,7 @@ export function mountRetentionPopup({dialog,openDialog,track=()=>{},initialSubmi
   if(event.pointerType==='mouse'&&event.buttons===1&&event.clientX>=doc.documentElement.clientWidth-20)recordIntent();
  },{passive:true});
  doc.addEventListener('pointerout',event=>{
+  if(controller.consumed())return;
   if(isExitIntent(event,{finePointer:win.matchMedia('(hover: hover) and (pointer: fine)').matches,mouseEntered}))request('exit-intent');
  },{passive:true});
  doc.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse'&&event.clientX>=doc.documentElement.clientWidth-20)recordIntent();},{passive:true});
@@ -108,6 +109,7 @@ export function mountRetentionPopup({dialog,openDialog,track=()=>{},initialSubmi
  doc.addEventListener('touchend',()=>{touchY=null;},{passive:true});
  doc.addEventListener('keydown',event=>{if(!event.defaultPrevented&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey&&!typingTarget(event.target)&&['ArrowDown','PageDown','End',' '].includes(event.key))recordIntent();});
  win.addEventListener('scroll',()=>{
+  if(controller.consumed())return;
   const top=win.scrollY,root=doc.documentElement;
   if(hasReachedScrollDepth({scrollHeight:root.scrollHeight,clientHeight:root.clientHeight,scrollY:top,previousScrollY:lastScrollY,time:Date.now(),lastScrollIntent}))request('scroll-end');
   lastScrollY=top;
@@ -118,8 +120,13 @@ export function mountRetentionPopup({dialog,openDialog,track=()=>{},initialSubmi
  doc.addEventListener('focusin',event=>{if(event.target.closest('form'))sync();});
  doc.addEventListener('focusout',event=>{if(event.target.closest('form')&&!event.relatedTarget?.closest('form'))win.setTimeout(()=>controller.defer(),0);});
  doc.addEventListener('close',event=>{if(event.target.tagName==='DIALOG'&&event.target!==dialog)controller.defer();},true);
- const interactionObserver=new win.MutationObserver(records=>{if(records.some(record=>record.target===doc.body||record.target.matches('dialog,#mobile-menu')))sync();});
- interactionObserver.observe(doc.body,{subtree:true,attributes:true,attributeFilter:['open','class','hidden']});
+ // Gallery thumbnails and calculator transitions change classes frequently.
+ // Only menu and dialog state can affect the retention timer.
+ const interactionObserver=new win.MutationObserver(()=>{if(!controller.consumed())sync();});
+ interactionObserver.observe(doc.body,{attributes:true,attributeFilter:['class']});
+ const menu=doc.querySelector('#mobile-menu');
+ if(menu)interactionObserver.observe(menu,{attributes:true,attributeFilter:['hidden']});
+ for(const modal of doc.querySelectorAll?.('dialog')||[])interactionObserver.observe(modal,{attributes:true,attributeFilter:['open']});
  if(headerContact){const phoneObserver=new win.MutationObserver(syncPhone);phoneObserver.observe(headerContact,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['href']});}
  dialog.querySelectorAll('[data-retention-close]').forEach(button=>button.addEventListener('click',()=>dialog.close()));
  dialog.addEventListener('keydown',event=>{if(event.key==='Tab')delete dialog.dataset.retentionInitialFocus;});

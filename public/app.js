@@ -1,35 +1,11 @@
 import {calculateFinishingEstimate} from './calculator-estimate.mjs';
 import {createCalculatorSceneLoader} from './calculator-scene-loader.mjs';
 import {mountRetentionPopup} from './retention-popup.mjs';
-import {hydrateVideo,mountResponsiveVideo,mountAmbientVideo,mountVisibleActivity} from './media-lifecycle.mjs';
+import {hydrateVideo,mountResponsiveVideo,mountAmbientVideo} from './media-lifecycle.mjs';
 import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs';
 (() => {
  'use strict';
  const $=s=>document.querySelector(s);
- const landingHero=$('.landing-hero');
- if(landingHero){
-  const grid=landingHero.querySelector('.landing-grid'),ratings=landingHero.querySelector('.hero-rating-badges'),utp=landingHero.querySelector(':scope>.landing-utp');
-  if(grid&&ratings&&utp){
-   const mobile=matchMedia('(max-width:640px)');
-   let frame=0;
-   const alignUtp=()=>{
-    frame=0;
-    if(!mobile.matches){utp.style.removeProperty('--hero-utp-offset');return;}
-    const offset=Math.round((ratings.getBoundingClientRect().bottom+24-grid.getBoundingClientRect().bottom)*100)/100;
-    utp.style.setProperty('--hero-utp-offset',`${offset}px`);
-   };
-   const scheduleUtp=()=>{if(!frame)frame=requestAnimationFrame(alignUtp);};
-   if('ResizeObserver' in window){
-    const observer=new ResizeObserver(scheduleUtp);observer.observe(grid);observer.observe(ratings);
-    landingHero.querySelectorAll('.landing-copy-main>*').forEach(element=>observer.observe(element));
-   }
-   else addEventListener('resize',scheduleUtp,{passive:true});
-   mobile.addEventListener('change',scheduleUtp);
-   document.fonts?.ready.then(scheduleUtp);
-   addEventListener('pageshow',scheduleUtp);
-   alignUtp();
-  }
- }
  const siteBase=new URL('.',document.currentScript.src);
  const phoneStatusDots=[...document.querySelectorAll('[data-phone-status]')];
  if(phoneStatusDots.length){
@@ -139,14 +115,15 @@ import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs'
   if(!scrollTopButton)return;
   const rect=innerWidth<=700?scrollTopCalculator?.getBoundingClientRect():null;
   const overCalculator=!!rect&&rect.top<innerHeight&&rect.bottom>0;
-  scrollTopButton.hidden=scrollY<Math.max(480,innerHeight*.65)||overCalculator;
+  const hidden=scrollY<Math.max(480,innerHeight*.65)||overCalculator;
+  if(scrollTopButton.hidden!==hidden)scrollTopButton.hidden=hidden;
  };
  let scrollFrame=0;
  const syncScrollUi=()=>{scrollFrame=0;syncHeader();syncScrollTop();};
  syncScrollUi();addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=requestAnimationFrame(syncScrollUi);},{passive:true});addEventListener('resize',syncScrollUi);
  scrollTopButton?.addEventListener('click',()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
  const menu=$('#mobile-menu'),toggle=$('.menu-toggle'),menuBackdrop=$('.mobile-menu-backdrop');let menuCloseTimer=0,menuScrollY=0;
- function openMenu(){if(!menu||!toggle)return;clearTimeout(menuCloseTimer);menuScrollY=scrollY;document.body.style.setProperty('--menu-scroll-offset',`-${menuScrollY}px`);menu.hidden=false;menu.scrollTop=0;if(menuBackdrop)menuBackdrop.hidden=false;document.body.classList.add('menu-open');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Закрыть меню');requestAnimationFrame(()=>requestAnimationFrame(()=>{menu.scrollTop=0;menu.classList.add('is-open');menuBackdrop?.classList.add('is-open');menu.querySelector('.mobile-menu-close')?.focus({preventScroll:true});}));}
+ function openMenu(){if(!menu||!toggle)return;clearTimeout(menuCloseTimer);menuScrollY=scrollY;document.body.style.setProperty('--menu-scroll-offset',`-${menuScrollY}px`);menu.hidden=false;menu.scrollTop=0;if(menuBackdrop)menuBackdrop.hidden=false;document.body.classList.add('menu-open');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Закрыть меню');requestAnimationFrame(()=>requestAnimationFrame(()=>{if(toggle.getAttribute('aria-expanded')!=='true')return;menu.scrollTop=0;menu.classList.add('is-open');menuBackdrop?.classList.add('is-open');menu.querySelector('.mobile-menu-close')?.focus({preventScroll:true});}));}
  function closeMenu(restoreFocus=true,onClosed){if(!menu||!toggle||toggle.getAttribute('aria-expanded')!=='true')return;menu.classList.remove('is-open');menuBackdrop?.classList.remove('is-open');const restoreY=menuScrollY;document.body.classList.remove('menu-open');document.body.style.removeProperty('--menu-scroll-offset');const root=document.documentElement,previousBehavior=root.style.scrollBehavior;root.style.scrollBehavior='auto';scrollTo(0,restoreY);root.style.scrollBehavior=previousBehavior;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Открыть меню');clearTimeout(menuCloseTimer);menuCloseTimer=setTimeout(()=>{if(toggle.getAttribute('aria-expanded')==='false'){menu.hidden=true;if(menuBackdrop)menuBackdrop.hidden=true;onClosed?.();}},matchMedia('(prefers-reduced-motion: reduce)').matches?0:300);if(restoreFocus)toggle.focus({preventScroll:true});}
  toggle?.addEventListener('click',()=>toggle.getAttribute('aria-expanded')==='true'?closeMenu():openMenu());
  menu?.addEventListener('click',e=>{
@@ -196,48 +173,6 @@ import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs'
    });
   });
  });
- const heroSlider=$('[data-hero-slider]');
- if(heroSlider){
-  const slides=[...heroSlider.querySelectorAll('.hero-image')];
-  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-  let heroIndex=0,heroTimer=0;
-  const responsiveSlides=new Set();
-  const slideSizes=slide=>{
-   const {width,height}=heroSlider.getBoundingClientRect(),ratio=Number(slide.getAttribute('width'))/Number(slide.getAttribute('height'));
-   return width>0&&height>0&&Number.isFinite(ratio)&&ratio>0?Math.ceil(Math.max(width,height*ratio))+'px':slide.dataset.sizes||'100vw';
-  };
-  const loadSlide=slide=>{if(slide?.dataset.src){
-   if(slide.dataset.srcset){slide.sizes=slideSizes(slide);slide.srcset=slide.dataset.srcset;delete slide.dataset.srcset;delete slide.dataset.sizes;responsiveSlides.add(slide);}
-   slide.src=slide.dataset.src;delete slide.dataset.src;
-  }};
-  const resizeSlides=()=>responsiveSlides.forEach(slide=>{slide.sizes=slideSizes(slide);});
-  if('ResizeObserver' in window)new ResizeObserver(resizeSlides).observe(heroSlider);
-  else addEventListener('resize',resizeSlides,{passive:true});
-  // Keep the first view free of speculative downloads. Keep the current photo
-  // visible until its replacement has actually decoded, even on a slow link.
-  const advanceHero=async()=>{
-   const turn=heroTimer;
-   if(!turn||document.hidden||reducedMotion.matches)return;
-   heroIndex=(heroIndex+1)%slides.length;
-   const next=slides[heroIndex];
-   next.fetchPriority='low';
-   loadSlide(next);
-   try{
-    await next.decode();
-    if(turn!==heroTimer||document.hidden||reducedMotion.matches)return;
-    for(const slide of slides){
-     slide.classList.toggle('is-active',slide===next);
-     slide.setAttribute('aria-hidden',String(slide!==next));
-    }
-   }catch{ /* Skip a broken image without hiding the previous one. */ }
-   if(turn===heroTimer)heroTimer=setTimeout(advanceHero,3000);
-  };
-  const stopHeroSlider=()=>{clearTimeout(heroTimer);heroTimer=0;};
-  const startHeroSlider=()=>{
-   if(!document.hidden&&!reducedMotion.matches&&slides.length>1&&!heroTimer)heroTimer=setTimeout(advanceHero,3000);
-  };
-  mountVisibleActivity({element:heroSlider,start:startHeroSlider,stop:stopHeroSlider,reducedMotion});
- }
  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  let modalTriggerScrollY=null;
  const dialogScrollPositions=new WeakMap();
@@ -387,7 +322,7 @@ import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs'
   if(dialog){dialog.classList.add('is-submitted');title.id=dialog.id+'-success-title';dialog.setAttribute('aria-labelledby',title.id);}
   box.focus({preventScroll:true});
  }
- document.querySelectorAll('[data-lead-form]').forEach(form=>{if(formGoalState.bound.has(form))return;formGoalState.bound.add(form);let submitting=false,id=null;
+ document.querySelectorAll('[data-lead-form]').forEach(form=>{if(formGoalState.bound.has(form))return;formGoalState.bound.add(form);let submitting=false,id=null,lastPayload=null;
   const submit=form.querySelector('[type="submit"]');
   const estimate=form.matches('[data-shared-questions],#ab-mini-form,#ab-contact-form');
   const syncSubmit=()=>{
@@ -410,6 +345,7 @@ import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs'
    else phone.removeAttribute('aria-invalid');
   };
   if(estimate){
+   form.addEventListener('ab:sync-submit',syncSubmit);
    form.addEventListener('input',syncSubmit);
    form.addEventListener('change',syncSubmit);
    form.addEventListener('reset',()=>requestAnimationFrame(syncSubmit));
@@ -420,7 +356,11 @@ import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs'
    const error=form.querySelector('.form-error');
    submitting=true;submit.disabled=true;submit.setAttribute('aria-busy','true');const old=submit.innerHTML;submit.textContent='Отправляем…';error.textContent='';
    try{
-    await loadConfig();if(!config.leadEndpoint)throw new Error('Отправка заявок через сайт пока не подключена. Позвоните нам по номеру '+contactPhone().text+'.');const values=leadFields(form);id=id||crypto.randomUUID();
+    // Snapshot the validated form before awaiting configuration. Only identical
+    // retries may reuse an ID after a timeout.
+    const values=leadFields(form),payload=JSON.stringify(values);
+    if(lastPayload!==payload){id=crypto.randomUUID();lastPayload=payload;}
+    await loadConfig();if(!config.leadEndpoint)throw new Error('Отправка заявок через сайт пока не подключена. Позвоните нам по номеру '+contactPhone().text+'.');
     const {response,result}=await sendLead(config.leadEndpoint,{...values,consent:values.consent==='on',attribution,page:location.pathname,requestId:id});
     if(!response.ok||result.ok!==true)throw new Error(result.message||'Не удалось отправить заявку.');
     retentionController?.leadSucceeded();
@@ -435,7 +375,11 @@ import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs'
  if(context?.registerTool&&serviceOptions.length&&primaryQuizController){const lifecycle=new AbortController();const serviceValues=serviceOptions.map(el=>el.value);try{Promise.resolve(context.registerTool({name:'start_balcony_calculation',description:'Открывает расчёт и выбирает необходимую работу. Не отправляет заявку.',inputSchema:{type:'object',properties:{service:{type:'string',enum:serviceValues}},required:['service'],additionalProperties:false},annotations:{readOnlyHint:false},execute(input){const option=serviceOptions.find(el=>el.value===input?.service);if(!option)throw Error('Неизвестная услуга');option.checked=true;primaryQuizController.begin();openQuiz(false);const unanswered=primaryQuizController.steps.findIndex(step=>step.querySelector('input[type="radio"][required]:invalid'));primaryQuizController.showStep(unanswered<0?primaryQuizController.lastStep:unanswered);return {service:option.value,step:primaryQuizController.currentStep()+1,totalSteps:primaryQuizController.steps.length,submitted:false};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});}
 
  const giftDialog=$('#gift-modal'),giftLead=$('#gift-lead-modal');
- if(document.querySelector('.gift-badge-icon'))import(new URL('gift-3d.js',siteBase).href).then(module=>module.mountGifts()).catch(()=>{});
+ if(document.querySelector('.gift-badge-icon')&&!reducedMotion.matches&&!navigator.connection?.saveData){
+  const mountGift=()=>scheduleIdle(()=>import(new URL('gift-3d.js',siteBase).href).then(module=>module.mountGifts()).catch(()=>{}));
+  if(document.readyState==='complete')mountGift();
+  else window.addEventListener('load',mountGift,{once:true});
+ }
  let giftOpening=false;
  document.addEventListener('click',e=>{
   const giftTrigger=e.target.closest('[data-gift-open]');if(giftTrigger&&!giftOpening){giftOpening=true;const top=scrollY;Promise.resolve(giftTrigger.querySelector('.gift-badge-icon')?.gift3d?.open()).then(()=>{modalTriggerScrollY=top;openDialogAtCurrentScroll(giftDialog,giftDialog.querySelector('[data-gift-close]'));track('gift_open');}).finally(()=>{giftOpening=false;});}
