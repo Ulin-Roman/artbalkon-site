@@ -1,0 +1,300 @@
+name: Prepare verified ArtBalkon refresh
+on:
+  push:
+    branches: [prepare-refresh-20261222]
+    paths: ['.github/workflows/prepare-refresh.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 65cbaff8d7481464148e8c5537c2c94ee3d83db5
+      - name: Import the reviewed public snapshot into a separate release branch
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)"
+          preview=6ad7dc2ed08093fd67ce20ba0ebfc23b9924aafd
+          git fetch -q --no-tags --depth=1 https://github.com/Ulin-Roman/artbalkon-site2.git "$preview"
+          test "$(git rev-parse FETCH_HEAD)" = "$preview"
+          git checkout "$preview" -- public src scripts
+          git checkout HEAD -- scripts/mail.test.php scripts/direct-feed.mjs
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import re, subprocess
+
+          def change(file, a, b):
+              p=Path(file)
+              s=p.read_text()
+              assert s.count(a)==1, (file,a)
+              p.write_text(s.replace(a,b))
+
+          old = subprocess.check_output(['git','show','HEAD:src/components.mjs'],text=True)
+          def section(start,end):
+              pos=old.index(start)
+              return old[pos:old.index(end,pos)]
+          tracking=section('<script src="https://cdn.callibri.ru/callibri.js"', '</head>')
+          pixel=section('<noscript><div><img src="https://mc.yandex.ru/', '${header(path)}')
+          hints=section('<link rel="preconnect" href="https://mc.yandex.ru"', '<meta name="theme-color"')
+          def live_only(html):
+              return "${trackVisits?`"+html+"`:''}"
+
+          component='src/components.mjs'
+          change(component,' const preview=body.includes(\'id="ab-quick"\');',""" const trackVisits=process.env.SITE_STATIC_ONLY!=='true'&&company.origin==='https://artbalkon.site';
+           const preview=body.includes('id="ab-quick"');""")
+          change(component,'<meta name="theme-color"',live_only(hints)+'<meta name="theme-color"')
+          change(component,'</head><body',live_only(tracking)+'</head><body')
+          change(component,'${header(path,preview)}',live_only(pixel)+'${header(path,preview)}')
+          change('src/content.mjs','metrikaId:null,webvisor:false',"""metrikaId:process.env.SITE_STATIC_ONLY==='true'||company.origin!=='https://artbalkon.site'?null:113425011,webvisor:process.env.SITE_STATIC_ONLY!=='true'&&company.origin==='https://artbalkon.site'""")
+          change('scripts/build.mjs','servicePage(service,{preview:staticOnly})','servicePage(service,{preview:true})')
+          change('scripts/check.mjs','const serviceGallery=staticOnly&&serviceGalleries','const serviceGallery=serviceGalleries')
+          change('public/app.js',"""if(form.dataset.leadForm==='quiz')track('quiz_complete')""","""if(form.dataset.leadForm==='quiz'||form.id==='ab-mini-form')track('quiz_complete')""")
+          with Path('scripts/check.mjs').open('a') as f:
+              f.write("""
+          const siteConfig=JSON.parse(await readFile(join(root,'site-config.json'),'utf8'));
+          if (process.env.SITE_MAIL_FORMS==='true'){
+           assert.equal(siteConfig.basePath,'/');
+           assert.equal(siteConfig.metrikaId,113425011);
+           assert.equal(siteConfig.webvisor,true);
+           assert.equal(siteConfig.leadEndpoint,'/api/leads.php');
+           for (const file of ['leads.php','mail-lib.php','lead-options.json']) await stat(join(root,'api',file));
+           for (const file of pages){
+            const html=await readFile(file,'utf8');
+            assert.doesNotMatch(html,/ulin-roman[.]github[.]io|artbalkon-site2|[/]artbalkon-site[/]/i,file);
+            if(!html.includes('name="robots" content="index,follow'))continue;
+            for (const mark of ['https://cdn.callibri.ru/callibri.js','https://mc.yandex.ru/metrika/tag.js?id=113425011','id="ab-quick"','id="ab-contact-form"','id="ab-mini-form"','id="before-after"','id="gift-modal"','id="gift-title"']){
+             assert.equal(html.split(mark).length,2,file+' expected once: '+mark);
+            }
+           }
+           console.log('Verified domain, analytics and lead forms across the production build');
+          }
+          if (staticOnly){
+           assert.equal(siteConfig.leadEndpoint,null);
+           assert.equal(siteConfig.metrikaId,null);
+           for(const file of pages)assert.doesNotMatch(await readFile(file,'utf8'),/mc[.]yandex[.]ru|cdn[.]callibri[.]ru|artbalkon-site2/i,file);
+          }
+          """)
+
+          """One-off edit of the original ArtBalkon production verifier. Run from the repository root."""
+          from pathlib import Path
+          import hashlib
+
+          path = Path('scripts/verify-mail-host.py')
+          s = path.read_text(encoding='utf-8')
+          assert hashlib.sha256(s.encode()).hexdigest() == '59d19565945b5eccb22f2fc8a8bad6465216b89cd6d283f40cbcc9f20095eb30'
+
+          def swap(start, stop, new):
+              global s
+              pos = s.index(start)
+              end = s.index(stop, pos + len(start))
+              s = s[:pos] + new + s[end:]
+
+          swap("request = urllib.request.Request('https://artbalkon.site/api/leads.php'", "try:", """assert config['basePath'] == '/' and config['metrikaId'] == 113425011, 'Unexpected site root or tracking ID'
+          assert config == json.loads(Path('dist/site-config.json').read_bytes()), 'Published config differs from build'
+          request = urllib.request.Request('https://artbalkon.site/api/leads.php', data=b'{}', headers={'Origin': 'https://artbalkon.site', 'Content-Type': 'application/json'})
+          """)
+
+          swap("    assert html.count('data-comparison ')", "    gallery_heading =", """    expected_gallery = Path('dist', slug, 'index.html').read_text(encoding='utf-8')
+              gallery_pattern = r'<section\\b[^>]*\\bid="before-after"[^>]*>[\\s\\S]*?</section>'
+              gallery = re.search(gallery_pattern, html)
+              assert gallery and '<img ' in gallery.group(0), 'Missing gallery photos: ' + slug
+              assert gallery.group(0) == re.search(gallery_pattern, expected_gallery).group(0), 'Published gallery differs: ' + slug
+          """)
+          s = s.replace('54 comparisons and their SEO markup', 'their project galleries and SEO markup')
+
+          swap("social_pattern = ", "css_request = ", r"""# The home now features the project gallery rather than separate social cards.
+          def checked_asset(asset):
+              assert re.fullmatch(r'/[A-Za-z0-9._/-]+', asset) and '..' not in asset and not asset.startswith('//'), asset
+              with opener.open('https://artbalkon.site' + asset, timeout=30) as response:
+                  assert response.status == 200 and response.read() == Path('dist' + asset).read_bytes(), 'Asset mismatch: ' + asset
+
+
+          home_gallery = re.search(r'<section\b[^>]*\bid="before-after"[^>]*>[\s\S]*?</section>', html).group(0)
+          assert home_gallery.count('class="ab-work"') == 3, 'Expected three comparison projects'
+          photo_paths = list(dict.fromkeys(re.findall(r'<img\b[^>]*\ssrc="(/assets/[^"]+)"', home_gallery)))
+          assert len(photo_paths) >= 6, 'Home portfolio photos missing'
+          for photo_path in photo_paths[:6]:
+              checked_asset(photo_path)
+          print('Production home portfolio verified with six matching photos.')
+
+          # Main CSS is split into two content-addressed sheets. Also check the form bundles.
+          for pattern in [r'/sections-([a-f0-9]{12})\.css', r'/preview-home-[A-Z0-9]+\.css', r'/preview-form-[A-Z0-9]+\.js']:
+              asset = re.search(pattern, html).group(0)
+              checked_asset(asset)
+              if asset.startswith('/sections-'):
+                  assert hashlib.sha256(Path('dist' + asset).read_bytes()).hexdigest()[:12] in asset
+          css_path, css_version = re.search(r'<link\b[^>]*href="(/styles-([a-f0-9]{12})\.css)"', html).groups()
+          """)
+
+          swap("assert css == Path('dist/styles.css')", "robots = ", """assert css == Path('dist' + css_path).read_bytes(), 'Published stylesheet differs from the checked build'
+          assert b'.site-header' in css and b'manrope-variable-cyrillic.woff2' in css, 'Missing first screen styles'
+          """)
+
+          swap("    promotion_pattern = ", "    assert actual == seo_snapshot", r"""    # Covers the dated gift badge/dialog, galleries, quiz, calculator and service-specific copy.
+              assert page_html == expected_html, 'Published HTML differs from the checked build: ' + url
+              assert 'artbalkon-site2' not in page_html and 'ulin-roman.github.io' not in page_html, 'Preview URL on ' + url
+              for block_id in ['ab-quick', 'ab-contact-form', 'ab-mini-form', 'before-after', 'gift-modal', 'gift-title']:
+                  assert page_html.count('id="' + block_id + '"') == 1, 'Expected one ' + block_id + ': ' + url
+              assert 'data-gift-open' in page_html, 'Gift badge missing: ' + url
+              assert page_html.count('https://cdn.callibri.ru/callibri.js') == 1, 'Check Callibri on ' + url
+              assert 'mc.yandex.ru/metrika/tag.js' in page_html and '113425011' in page_html, 'Check Metrika on ' + url
+          """)
+          s = s.replace('Production promotion month verified on all 20 content pages: badges and dialogs match the checked build.', 'All 20 published HTML pages match the build, including forms, analytics and gift offers.')
+
+          swap("for photo in ['hero.webp'", "print('Production SEO and static delivery:", """# Verify the actual service and home social previews, including any responsive variants.
+          for page in ('/', '/holodnoe-osteklenie/'):
+              source = Path('dist' + page + 'index.html').read_text(encoding='utf-8')
+              image = urllib.parse.urlsplit(seo_snapshot(source, page)['og:image'])
+              assert image.scheme == 'https' and image.netloc == origin.split('//')[1] and image.path.startswith('/assets/')
+              checked_asset(image.path)
+              for variant in ('/assets/cold-hero-sill-v2/hero-320.webp', '/assets/cold-hero-sill-v2/hero-640.webp'):
+                  if variant in source:
+                      checked_asset(variant)
+          print('Production cold glazing assets verified.')
+          """)
+
+          swap("# Check the About clip", "# All duplicate URL variants", r"""# The homepage now uses the two installation/result videos with mobile variants.
+          videos = re.findall(r'<video\b[^>]*\bdata-poster="[^"]+"[^>]*>', html)
+          assert len(videos) == 2, 'Expected two process videos'
+          for video in videos:
+              for attribute in ['data-src', 'data-poster', 'data-mobile-src', 'data-mobile-poster']:
+                  asset = re.search(r'\s' + attribute + r'="(/assets/video/[^"]+)"', video).group(1)
+                  checked_asset(asset)
+          print('Production process videos and posters verified for desktop and mobile.')
+
+          """)
+          compile(s, str(path), 'exec')
+          path.write_text(s, encoding='utf-8')
+          PYTHON
+          cat > scripts/check-style-parity.mjs <<'JAVASCRIPT'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          import { resolve, sep } from 'node:path';
+          import { chromium } from 'playwright';
+
+          const root = resolve('dist');
+          const cfg = JSON.parse(await readFile(resolve(root, 'site-config.json'), 'utf8'));
+          const id = 113425011;
+          assert.equal(cfg.metrikaId, id);
+          assert.equal(cfg.webvisor, true);
+          assert.equal(cfg.basePath, '/');
+          assert.match(cfg.leadEndpoint, /^\/api\/leads(?:\.php)?$/);
+          const origin = 'http://127.0.0.1:4173';
+          const browser = await chromium.launch({ channel: process.env.TEST_BROWSER_CHANNEL || undefined });
+          try {
+            for (const [width, path, mode] of [[1280, '/', 'phone'], [375, '/osteklenie-balkonov/', 'messenger']]) {
+              const page = await browser.newPage({
+                viewport: { width, height: 850 }, serviceWorkers: 'block', reducedMotion: 'reduce'
+              });
+              page.setDefaultTimeout(10000);
+              const errors = [], sent = [], scripts = [];
+              page.on('pageerror', e => errors.push(e.message));
+              await page.addInitScript(() => {
+                window.calls = [];
+                window.ym = (...args) => window.calls.push(args);
+              });
+              // Virtual local server. Never pass requests through to a network, including POSTs.
+              await page.route('**/*', async route => {
+                const req = route.request(), url = new URL(req.url());
+                if (url.origin !== origin) {
+                  if (req.resourceType() === 'script') {
+                    scripts.push(url.href);
+                    return route.fulfill({ contentType: 'application/javascript', body: '' });
+                  }
+                  return route.abort();
+                }
+                if (req.method() === 'POST' && url.pathname === cfg.leadEndpoint) {
+                  sent.push(req.postDataJSON());
+                  return sent.length === 1
+                    ? route.fulfill({ status: 503, json: { ok: false, message: 'Mock unavailable' } })
+                    : route.fulfill({ json: { ok: true, mode: 'live', id: sent.at(-1).requestId } });
+                }
+                const file = resolve(root, '.' + decodeURIComponent(url.pathname) + (url.pathname.endsWith('/') ? 'index.html' : ''));
+                if (req.method() !== 'GET' || !file.startsWith(root + sep) || file.endsWith('.php')) return route.abort();
+                try { await route.fulfill({ path: file }); }
+                catch { if (!page.isClosed()) await route.fulfill({ status: 404, body: '' }); }
+              });
+              await page.goto(origin + path + '?utm_source=ci&yclid=123456');
+              await page.evaluate(() => document.fonts.ready.then(() => true));
+              assert.equal(scripts.filter(s => s === 'https://cdn.callibri.ru/callibri.js').length, 1);
+              assert.equal(scripts.filter(s => s.startsWith('https://mc.yandex.ru/metrika/tag.js')).length, 1);
+              const init = await page.evaluate(() => window.calls.filter(c => c[1] === 'init'));
+              assert.equal(init.length, 1);
+              assert.equal(init[0][0], id);
+              assert.equal(init[0][2].webvisor, true);
+              assert.equal(await page.locator('header a.phone').first().getAttribute('href'), 'tel:+74951653905');
+              const style = await page.evaluate(() => ({
+                overflow: document.documentElement.scrollWidth - innerWidth,
+                display: getComputedStyle(document.querySelector('.ab-hero')).display,
+                heading: parseFloat(getComputedStyle(document.querySelector('#ab-h1')).fontSize)
+              }));
+              assert.ok(style.overflow <= 1, JSON.stringify(style));
+              assert.equal(style.display, width < 768 ? 'flex' : 'grid');
+              assert.ok(style.heading >= 20);
+              const accept = page.locator('[data-cookie-dismiss]');
+              if (await accept.isVisible()) await accept.click();
+              const goals = () => page.evaluate(() => window.calls.filter(c => c[1] === 'reachGoal' && c[2] === 'form_submit'));
+              await page.locator('#ab-quick [data-ab-route="' + mode + '"]').click();
+              const form = page.locator('#ab-contact-form'), submit = form.locator('[type=submit]');
+              assert.ok(await submit.isDisabled());
+              await form.locator('[name=name]').fill('Тест');
+              await form.locator('[name=phone]').pressSequentially('9991234567');
+              assert.deepEqual(await goals(), []);
+              await submit.click();
+              await form.getByText('Mock unavailable').waitFor();
+              assert.deepEqual(await goals(), []);
+              await submit.click();
+              await form.locator('.thank-you').waitFor();
+              assert.deepEqual(await goals(), [[id, 'reachGoal', 'form_submit']]);
+              assert.equal(await page.evaluate(() => (window.dataLayer || []).filter(c => c.event === 'form_submit').length), 0);
+              assert.equal(sent.length, 2);
+              assert.ok(sent[0].requestId && sent[0].requestId === sent[1].requestId);
+              const data = sent[1];
+              assert.equal(data.form, 'callback');
+              assert.equal(data.page, path);
+              assert.equal(data.phone.replace(/\D/g, ''), '79991234567');
+              assert.equal(data.consent, true);
+              assert.ok(data.channel && data.calculation.includes(data.channel));
+              assert.equal(data.attribution.utm_source, 'ci');
+              assert.equal(data.attribution.yclid, '123456');
+              assert.deepEqual(errors, []);
+              console.log('PASS', path, width, mode, 'responsive layout, mocked analytics, failed request and retry');
+              await page.close();
+            }
+          } finally {
+            await browser.close();
+          }
+          JAVASCRIPT
+          git add public src scripts
+          git diff --cached --exit-code -- .github server scripts/deploy-ftp.py scripts/mail.test.php
+          git diff --cached --shortstat
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Обновить дизайн ArtBalkon и сохранить рабочие формы, аналитику и адреса страниц'
+          git push origin HEAD:refs/heads/refresh-artbalkon-20261222
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify production without publishing
+        env:
+          SITE_BASE_PATH: /
+          SITE_ORIGIN: https://artbalkon.site
+          SITE_MAIL_FORMS: 'true'
+          TEST_BROWSER_CHANNEL: chrome
+        run: |
+          set -euo pipefail
+          if ! command -v convert >/dev/null; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends imagemagick
+          fi
+          npm ci
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npm run build
+          npm run check
+          npm test > "$RUNNER_TEMP/test.log" || { tail -100 "$RUNNER_TEMP/test.log"; exit 1; }
+          tail -10 "$RUNNER_TEMP/test.log"
+          php -l server/leads.php
+          php scripts/mail.test.php
+          python3 scripts/deploy-ftp.test.py
+          node scripts/check-style-parity.mjs
