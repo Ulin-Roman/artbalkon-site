@@ -60,21 +60,33 @@ function scene() {
  </svg></div>`;
 }
 
-export function finishingCalculator(emailLink='') {
+// Only the matching service changes the initial selection. The estimator
+// and the material breakdown both read the selected controls.
+const serviceDefaults={
+ 'holodnoe-osteklenie':{glazing:'cold'},
+ 'razdvizhnoe-osteklenie':{glazing:'cold'},
+ 'otdelka-balkona-derevom':{walls:'parquet'},
+ 'otdelka-balkona-pvh-panelyami':{walls:'pvc'},
+ 'otdelka-balkona-vagonkoj':{walls:'lining'},
+ 'otdelka-balkona-kvarcvinilom':{floor:'vinyl'}
+};
+
+export function finishingCalculator(emailLink='',slug='') {
+ const defaults=serviceDefaults[slug]||{};
  return `<section class="section container finishing-calculator" id="finishing-calculator" data-finishing-calculator aria-labelledby="finishing-calculator-title">
  <div class="section-heading"><div><p class="eyebrow">ВАШ БАЛКОН — ВАШ ВЫБОР</p><h2 id="finishing-calculator-title"><span>Калькулятор:</span> рассчитайте стоимость балкона онлайн</h2></div></div>
  <p class="finish-calc-intro explanatory-subtitle">Укажите размеры, выберите материалы и посмотрите предварительную стоимость работ.</p>
  <div class="finish-calc-layout"><div class="finish-calc-controls">
  <form data-calc-controls>
- <div class="finish-calc-topline"><p class="finish-calc-gift">Сделайте расчёт и получите подарок <span aria-hidden="true">🎁</span></p><div class="finish-calc-dimensions">${[['length','Длина, см',200,100,1200],['width','Ширина, см',70,50,400]].map(([name,label,value,min,max])=>`<label>${label}<input name="${name}" type="number" inputmode="decimal" value="${value}" min="${min}" max="${max}" step="1" required></label>`).join('')}</div></div>
+ <div class="finish-calc-topline"><p class="finish-calc-gift">Сделайте расчёт и получите подарок&nbsp;<span aria-hidden="true">🎁</span></p><div class="finish-calc-dimensions">${[['length','Длина, см',200,100,1200],['width','Ширина, см',70,50,400]].map(([name,label,value,min,max])=>`<label>${label}<input name="${name}" type="number" inputmode="decimal" value="${value}" min="${min}" max="${max}" step="1" required></label>`).join('')}</div></div>
  <p class="finish-calc-validation" data-calc-error role="status"></p>
  <div class="finish-calc-groups">
- ${group('walls','Отделка стен','laminate',true)}
+ ${group('walls','Отделка стен',defaults.walls||'laminate',true)}
  ${group('ceiling','Отделка потолка','pvc',true)}
- ${group('floor','Отделка пола','laminate',true)}
+ ${group('floor','Отделка пола',defaults.floor||'laminate',true)}
  ${group('exterior','Наружная отделка','siding',false)}
  ${group('lighting','Освещение','spots',false)}
- ${group('glazing','Остекление','warm',true)}
+ ${group('glazing','Остекление',defaults.glazing||'warm',true)}
  ${group('insulation','Утепление','yes',true)}
  <div class="finish-calc-result"><div class="finish-calc-price"><span class="finish-calc-result-label" data-calc-from>от</span><output data-calc-total>—</output></div><button class="button" type="button" data-calc-request>Получить расчёт ${buttonArrow()}</button></div>
  </div></form>

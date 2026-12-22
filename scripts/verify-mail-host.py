@@ -119,6 +119,8 @@ print('Production permanent redirects verified.')
 
 config = json.load(urllib.request.urlopen('https://artbalkon.site/site-config.json?mail-check=1', timeout=30))
 assert config['leadEndpoint'] == '/api/leads.php', 'Production forms are disabled'
+assert config['basePath'] == '/' and config['metrikaId'] == 113425011, 'Unexpected site root or tracking ID'
+assert config == json.loads(Path('dist/site-config.json').read_bytes()), 'Published config differs from build'
 request = urllib.request.Request('https://artbalkon.site/api/leads.php', data=b'{}', headers={'Origin': 'https://artbalkon.site', 'Content-Type': 'application/json'})
 try:
     urllib.request.urlopen(request, timeout=30)
@@ -142,14 +144,18 @@ for slug in landing_slugs:
     html = urllib.request.urlopen(url, timeout=30).read().decode('utf-8')
     production_pages[url] = html
     assert 'rel="canonical" href="' + url + '"' in html, 'Incorrect canonical: ' + slug
-    assert html.count('data-comparison ') == 6, 'Expected six works: ' + slug
+    expected_gallery = Path('dist', slug, 'index.html').read_text(encoding='utf-8')
+    gallery_pattern = r'<section\b[^>]*\bid="before-after"[^>]*>[\s\S]*?</section>'
+    gallery = re.search(gallery_pattern, html)
+    assert gallery and '<img ' in gallery.group(0), 'Missing gallery photos: ' + slug
+    assert gallery.group(0) == re.search(gallery_pattern, expected_gallery).group(0), 'Published gallery differs: ' + slug
     gallery_heading = re.search(r'id="before-after"[\s\S]*?<h2\b[^>]*>([\s\S]*?)</h2>', html)
     assert gallery_heading and re.sub(r'<[^>]*>', '', gallery_heading.group(1)).strip(), 'Missing project gallery heading: ' + slug
     assert 'визуализац' not in html.lower(), 'Customer-facing copy and metadata must remain neutral: ' + slug
     assert '"@type":"Service"' in html and '"@type":"FAQPage"' in html, 'Missing schema: ' + slug
     assert_no_retired_portfolio_links(html, '/' + slug + '/')
     assert_retention_popup(html, slug)
-print('All nine new production landings, 54 comparisons and their SEO markup verified.')
+print('All nine new production landings, their project galleries and SEO markup verified.')
 
 finishing_url = 'https://artbalkon.site/otdelka-balkonov/'
 finishing_html = urllib.request.urlopen(finishing_url, timeout=30).read().decode('utf-8')
@@ -183,34 +189,28 @@ assert re.search(r'href=[\"\']/?#before-after[\"\']', html), 'Portfolio must be 
 assert 'id="before-after"' in html, 'Home portfolio destination must exist'
 assert_no_retired_portfolio_links(html, '/')
 assert_retention_popup(html, '/')
-social_pattern = r'<section\b[^>]*\bid="social-subscribe"[\s\S]*?</section>'
-social_section = re.search(social_pattern, html)
-expected_social_section = re.search(social_pattern, Path('dist/index.html').read_text(encoding='utf-8'))
-assert social_section and expected_social_section and social_section.group(0) == expected_social_section.group(0), 'Published social cards differ from the checked build'
-print('Production social section verified: markup matches the checked build.')
-telegram_preview_pattern = r'<article class="social-photo-card social-photo-card--telegram">[\s\S]*?<div class="social-photo-preview[^"]*"[^>]*>([\s\S]*?)</div>'
-telegram_preview = re.search(telegram_preview_pattern, html)
-expected_telegram_preview = re.search(telegram_preview_pattern, Path('dist/index.html').read_text(encoding='utf-8'))
-assert telegram_preview and expected_telegram_preview and telegram_preview.group(1) == expected_telegram_preview.group(1), 'Published Telegram photos differ from the checked build'
-telegram_photos = re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', telegram_preview.group(1))
-assert len(telegram_photos) == 3, 'Telegram card must show three photos'
-for photo_path in telegram_photos:
-    photo_bytes = urllib.request.urlopen('https://artbalkon.site' + photo_path, timeout=30).read()
-    assert photo_bytes == Path('dist' + photo_path).read_bytes(), 'Published Telegram photo differs from the checked build: ' + photo_path
-print('Production Telegram gallery verified: three matching photos.')
-vk_preview_pattern = r'<article class="social-photo-card social-photo-card--vk">[\s\S]*?<div class="social-photo-preview[^"]*"[^>]*>([\s\S]*?)</div>'
-vk_preview = re.search(vk_preview_pattern, html)
-expected_vk_preview = re.search(vk_preview_pattern, Path('dist/index.html').read_text(encoding='utf-8'))
-assert vk_preview and expected_vk_preview and vk_preview.group(1) == expected_vk_preview.group(1), 'Published VK photos differ from the checked build'
-vk_photos = re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', vk_preview.group(1))
-assert len(vk_photos) == 3, 'VK card must show three photos'
-for photo_path in vk_photos:
-    photo_bytes = urllib.request.urlopen('https://artbalkon.site' + photo_path, timeout=30).read()
-    assert photo_bytes == Path('dist' + photo_path).read_bytes(), 'Published VK photo differs from the checked build: ' + photo_path
-print('Production VK gallery verified: three matching photos.')
-css_path = re.search(r'<link rel="stylesheet" href="([^"]+)"', html).group(1)
-css_version = urllib.parse.parse_qs(urllib.parse.urlsplit(css_path).query).get('v', [''])[0]
-assert re.fullmatch(r'[0-9a-f]{12}', css_version), 'Published stylesheet URL must contain its content hash'
+# The home now features the project gallery rather than separate social cards.
+def checked_asset(asset):
+    assert re.fullmatch(r'/[A-Za-z0-9._/-]+', asset) and '..' not in asset and not asset.startswith('//'), asset
+    with opener.open('https://artbalkon.site' + asset, timeout=30) as response:
+        assert response.status == 200 and response.read() == Path('dist' + asset).read_bytes(), 'Asset mismatch: ' + asset
+
+
+home_gallery = re.search(r'<section\b[^>]*\bid="before-after"[^>]*>[\s\S]*?</section>', html).group(0)
+assert home_gallery.count('class="ab-work"') == 3, 'Expected three comparison projects'
+photo_paths = list(dict.fromkeys(re.findall(r'<img\b[^>]*\ssrc="(/assets/[^"]+)"', home_gallery)))
+assert len(photo_paths) >= 6, 'Home portfolio photos missing'
+for photo_path in photo_paths[:6]:
+    checked_asset(photo_path)
+print('Production home portfolio verified with six matching photos.')
+
+# Main CSS is split into two content-addressed sheets. Also check the form bundles.
+for pattern in [r'/sections-([a-f0-9]{12})\.css', r'/preview-home-[A-Z0-9]+\.css', r'/preview-form-[A-Z0-9]+\.js']:
+    asset = re.search(pattern, html).group(0)
+    checked_asset(asset)
+    if asset.startswith('/sections-'):
+        assert hashlib.sha256(Path('dist' + asset).read_bytes()).hexdigest()[:12] in asset
+css_path, css_version = re.search(r'<link\b[^>]*href="(/styles-([a-f0-9]{12})\.css)"', html).groups()
 css_request = urllib.request.Request('https://artbalkon.site' + css_path, headers={'Accept-Encoding': 'gzip'})
 with urllib.request.urlopen(css_request, timeout=30) as response:
     css_bytes = response.read()
@@ -218,8 +218,8 @@ with urllib.request.urlopen(css_request, timeout=30) as response:
     css_cache = response.headers.get('Cache-Control', '')
     css = gzip.decompress(css_bytes) if css_encoding == 'gzip' else css_bytes
 assert hashlib.sha256(css).hexdigest()[:12] == css_version, 'Published stylesheet content does not match the version requested by HTML'
-assert css == Path('dist/styles.css').read_bytes(), 'Published stylesheet differs from the checked build'
-assert b'calculator-scene-ready' in css and b'100svh' in css, 'Published styles do not contain the latest responsive/performance fixes'
+assert css == Path('dist' + css_path).read_bytes(), 'Published stylesheet differs from the checked build'
+assert b'.site-header' in css and b'manrope-variable-cyrillic.woff2' in css, 'Missing first screen styles'
 robots = urllib.request.urlopen('https://artbalkon.site/robots.txt?technical-check=1', timeout=30).read().decode('utf-8')
 assert 'Sitemap: https://artbalkon.site/sitemap.xml' in robots, 'Production sitemap must remain discoverable'
 
@@ -282,12 +282,14 @@ for url in content_urls:
         assert len(re.findall(calculator_pattern, page_html)) == expected_calculators, 'Unexpected published calculator block/modal count: ' + url
     price_pattern = r'<p class="landing-price">[\s\S]*?</p>'
     assert re.findall(price_pattern, page_html) == re.findall(price_pattern, expected_html), 'Published hero price differs from checked build: ' + url
-    promotion_pattern = r'<span\b(?=[^>]*\bdata-promotion-month\b)[^>]*>([^<]+)</span>'
-    expected_months = re.findall(promotion_pattern, expected_html)
-    assert len(expected_months) >= 2, 'Checked promotion must include the badge and dialog month: ' + url
-    assert re.findall(promotion_pattern, page_html) == expected_months, 'Published promotion month differs from the checked build: ' + url
-    label_pattern = r'<button\b(?=[^>]*\bdata-promotion-label\b)[^>]*aria-label="([^"]+)"'
-    assert re.findall(label_pattern, page_html) == re.findall(label_pattern, expected_html), 'Published accessible promotion label differs: ' + url
+    # Covers the dated gift badge/dialog, galleries, quiz, calculator and service-specific copy.
+    assert page_html == expected_html, 'Published HTML differs from the checked build: ' + url
+    assert 'artbalkon-site2' not in page_html and 'ulin-roman.github.io' not in page_html, 'Preview URL on ' + url
+    for block_id in ['ab-quick', 'ab-contact-form', 'ab-mini-form', 'before-after', 'gift-modal', 'gift-title']:
+        assert page_html.count('id="' + block_id + '"') == 1, 'Expected one ' + block_id + ': ' + url
+    assert 'data-gift-open' in page_html, 'Gift badge missing: ' + url
+    assert page_html.count('https://cdn.callibri.ru/callibri.js') == 1, 'Check Callibri on ' + url
+    assert 'mc.yandex.ru/metrika/tag.js' in page_html and '113425011' in page_html, 'Check Metrika on ' + url
     assert actual == seo_snapshot(expected_html, url), 'Published SEO metadata differs from the checked build: ' + url
     assert actual['canonical'] == actual['og:url'] == url, 'Incorrect canonical or Open Graph URL: ' + url
     assert actual['robots'] == 'index,follow,max-image-preview:large', 'Content page must remain indexable: ' + url
@@ -296,7 +298,7 @@ for url in content_urls:
     seen_titles.add(actual['title'])
     seen_descriptions.add(actual['description'])
 print('Production SEO verified: 20 unique titles and descriptions; H1, canonical, Open Graph and JSON-LD match the checked build.')
-print('Production promotion month verified on all 20 content pages: badges and dialogs match the checked build.')
+print('All 20 published HTML pages match the build, including forms, analytics and gift offers.')
 for path in ['/privacy/', '/consent/']:
     with opener.open('https://artbalkon.site' + path, timeout=30) as response:
         actual = seo_snapshot(response.read().decode('utf-8'), path)
@@ -304,12 +306,16 @@ for path in ['/privacy/', '/consent/']:
     assert actual == expected, 'Published legal metadata differs from the checked build: ' + path
     assert actual['robots'] == 'noindex,follow', 'Legal pages must remain non-indexable: ' + path
 print('Production legal page descriptions verified; privacy and consent remain non-indexable.')
-for photo in ['hero.webp', 'hero-320.webp', 'hero-640.webp']:
-    asset = '/assets/cold-hero-sill-v2/' + photo
-    with opener.open('https://artbalkon.site' + asset, timeout=30) as response:
-        assert response.headers.get_content_type() == 'image/webp', 'Incorrect cold glazing hero Content-Type: ' + asset
-        assert response.read() == Path('dist' + asset).read_bytes(), 'Published cold glazing hero differs from the checked build: ' + asset
-print('Production corrected cold glazing hero verified: three matching WebP sizes.')
+# Verify the actual service and home social previews, including any responsive variants.
+for page in ('/', '/holodnoe-osteklenie/'):
+    source = Path('dist' + page + 'index.html').read_text(encoding='utf-8')
+    image = urllib.parse.urlsplit(seo_snapshot(source, page)['og:image'])
+    assert image.scheme == 'https' and image.netloc == origin.split('//')[1] and image.path.startswith('/assets/')
+    checked_asset(image.path)
+    for variant in ('/assets/cold-hero-sill-v2/hero-320.webp', '/assets/cold-hero-sill-v2/hero-640.webp'):
+        if variant in source:
+            checked_asset(variant)
+print('Production cold glazing assets verified.')
 print('Production SEO and static delivery:', json.dumps({'html_encoding': html_encoding, 'html_cache': html_cache, 'css_encoding': css_encoding, 'css_cache': css_cache, 'css_version': css_version, 'callback_inline_styles': True, 'css_transfer_bytes': len(css_bytes), 'css_decoded_bytes': len(css)}, ensure_ascii=False))
 if css_encoding != 'gzip':
     print('NOTICE: the hosting front end did not apply gzip to CSS; inspect its static-file settings.')
@@ -387,18 +393,14 @@ for picture in feed_pictures:
     assert parsed.query == 'v=' + hashlib.sha256(picture_bytes).hexdigest()[:12], 'Advertising picture bytes do not match the URL hash: ' + picture
 print('Production advertising feed verified:', json.dumps({'products': len(feed_offers), 'catalogs': len(feed_collections), 'pictures': len(feed_pictures), 'catalog_pictures': sum(map(len, collection_pictures.values()))}))
 
-# Check the About clip and its matching poster after the hosting upload.
-ambient = re.search(r'<video\b(?=[^>]*\bdata-ambient-video\b)[^>]*>', html)
-assert ambient, 'Home About video must remain available'
-ambient_assets = []
-for attribute in ['data-src', 'poster']:
-    asset = re.search(r'\b' + attribute + r'="([^"]+)"', ambient.group(0)).group(1)
-    assert asset.startswith('/assets/video/'), 'About media must use a local video asset'
-    with urllib.request.urlopen('https://artbalkon.site' + asset, timeout=30) as response:
-        media = response.read()
-    assert media == Path('dist' + asset).read_bytes(), 'Published About media differs from the checked build: ' + asset
-    ambient_assets.append({'path': asset, 'bytes': len(media)})
-print('Production About video and poster verified:', json.dumps(ambient_assets))
+# The homepage now uses the two installation/result videos with mobile variants.
+videos = re.findall(r'<video\b[^>]*\bdata-poster="[^"]+"[^>]*>', html)
+assert len(videos) == 2, 'Expected two process videos'
+for video in videos:
+    for attribute in ['data-src', 'data-poster', 'data-mobile-src', 'data-mobile-poster']:
+        asset = re.search(r'\s' + attribute + r'="(/assets/video/[^"]+)"', video).group(1)
+        checked_asset(asset)
+print('Production process videos and posters verified for desktop and mobile.')
 
 # All duplicate URL variants must redirect directly to the canonical HTTPS URL.
 origin = 'https://artbalkon.site'
