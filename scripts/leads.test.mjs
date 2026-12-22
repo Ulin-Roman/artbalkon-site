@@ -25,7 +25,7 @@ test('furniture quiz supports balconies and loggias',()=>{const markup=quiz(serv
 test('project consultation keeps the project context',()=>{const markup=quizModal(projects[0]);assert.match(markup,/Получите\s+консультацию/);assert.match(markup,/type="hidden" name="service" value="Утепление и отделка"/);assert.match(markup,/data-total-steps="2"/);});
 
 test('consultations start with no answers, checked consent and empty contacts',()=>{
- const contexts=[['general',quiz()],['home modal',quizModal(null,{withGlazingChoice:true})],['project modal',quizModal(projects[0])],...services.flatMap(service=>[[service.slug,quiz(service,{withGift:service.slug==='holodnoe-osteklenie'})],[service.slug+' modal',quizModal(service)]])];
+ const contexts=[['general',quiz()],['home modal',quizModal(null,{withGlazingChoice:true})],['project modal',quizModal(projects[0])],...services.flatMap(service=>[[service.slug,quiz(service,{sharedQuestions:true})],[service.slug+' modal',quizModal(service)]])];
  for(const [label,markup] of contexts){
   const inputs=[...markup.matchAll(/<input\b([^>]*)>/g)].map(([,tag])=>Object.fromEntries([...tag.matchAll(/(?:^|\s)([\w:-]+)(?:="([^"]*)")?/g)].map(([,key,value])=>[key,value===undefined?true:value])));
   const radios=inputs.filter(input=>input.type==='radio'),names=[...new Set(radios.map(input=>input.name))];
@@ -231,48 +231,55 @@ test('home calculation quiz preserves photos, ordered questions, gifts and valid
 });
 
 
-test('service routes retain their previous consultation questions and valid lead context',()=>{
+test('service consultations mirror the six floating questions and retain lead context',()=>{
  const decode=value=>value.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
  const inputsIn=markup=>[...markup.matchAll(/<input\b([^>]*)>/g)].map(([,tag])=>Object.fromEntries([...tag.matchAll(/(?:^|\s)([\w:-]+)(?:="([^"]*)")?/g)].map(([,key,value])=>[key,value===undefined?true:decode(value)])));
  const redirected=new Set(['balkon-pod-klyuch','krysha-nad-balkonom','mebel-dlya-balkona','elektrika-na-balkone']);
  assert.equal(services.filter(service=>!redirected.has(service.slug)).length,19,'Cover every published service route');
  for(const service of services){
-  const markup=servicePageWithSeo(service),label=service.slug;
+  const label=service.slug;
+  if(redirected.has(label))continue;
+  const markup=servicePageWithSeo(service);
   assert.doesNotMatch(markup,/\bdata-inline-estimate\b|\bproject-estimate-section\b/,label+': the home calculation must not spread to service routes');
   const sections=[...markup.matchAll(/<section\b(?=[^>]*\bid="quiz")[^>]*>[\s\S]*?<\/section>/g)];
   assert.equal(sections.length,1,label+': one service consultation');
   const block=sections[0][0];
-  const withGift=service.slug==='holodnoe-osteklenie';
-  assert.equal(block,quiz(service,{consultation:true,withGift}),label+': preserve the service-specific block');
+  assert.equal(block,quiz(service,{sharedQuestions:true}),label+': use the shared service questions');
   assert.match(block,/Получите\s+консультацию/,label+': retain consultation copy');
-  assert.doesNotMatch(block,/data-estimate-stage|data-estimate-preview/,label+': preserve the consultation layout');
-  if(!withGift)assert.doesNotMatch(block,/name="gift"/,label+': keep the other service questions');
-  const inputs=inputsIn(block),fields=name=>inputs.filter(input=>input.name===name);
-  const gifts=withGift?fields('gift').map(input=>input.value):[undefined];
-  if(withGift){
-   assert.deepEqual(gifts,['Светильник и розетки','Тёплый пол','Потолочная сушилка','Подарочная карта'],label+': offer all four accepted gifts');
-   assert.ok(fields('gift').every(input=>input.type==='radio'&&input.required),label+': preserve required gift choices');
-   assert.ok(fields('gift').every(input=>!input.checked),label+': no preselected gift');
-   assert.match(block,/>Электрика<\/span>/,label+': use the promotional display label');
-   const steps=[...block.matchAll(/<fieldset\b[^>]*>([\s\S]*?)<\/fieldset>/g)].map(([,body])=>inputsIn(body));
-   assert.equal(steps.length,4,label+': four separate steps');
-   assert.deepEqual(steps.slice(0,-1).map(inputs=>inputs[0]?.name),['object','timing','gift'],label+': place the gift immediately after timing');
-   for(const name of ['name','phone','consent'])assert.ok(steps.at(-1).some(input=>input.name===name),label+': contacts remain last');
-   assert.doesNotMatch(quizModal(service),/name="gift"/,label+': the separate consultation modal stays unchanged');
-  }
-  for(const name of ['service','object','timing','name','phone','consent'])assert.ok(fields(name).length,label+': preserve '+name);
-  const consent=fields('consent');
+  assert.doesNotMatch(block,/data-estimate-stage|data-estimate-preview|name="gift"/,label+': keep the consultation separate from the home estimate');
+  const page=shellWithQuiz(markup,{path:'/'+label+'/'});
+  const widget=page.match(/<aside class="ab-mini"[^>]*>[\s\S]*?<\/aside>/)?.[0];
+  assert.ok(widget,label+': floating quiz present');
+  const questions=[...widget.matchAll(/data-question="([^"]+)"[^>]*>\s*<h3[^>]*>([^<]+)<\/h3>([\s\S]*?)<\/div>/g)];
+  const steps=[...block.matchAll(/<fieldset\b[^>]*>([\s\S]*?)<\/fieldset>/g)].map(m=>m[1]);
+  const names=['object','work',label==='osteklenie-kottedzhej'?'count':'length','location','timing','channel'];
+  assert.equal(steps.length,7,label+': six questions and contacts');
+  assert.deepEqual(questions.map(([,key])=>key==='service'?'work':key),names,label+': matching topic order');
+  const answers=questions.map(([,key,title,options],i)=>{
+   const step=steps[i],radios=inputsIn(step);
+   assert.equal(step.match(/<legend[^>]*>([^<]+)<\/legend>/)?.[1],title,label+': '+key+' question');
+   const choices=[...options.matchAll(/data-answer value="([^"]+)"/g)].map(m=>decode(m[1]));
+   assert.ok(choices.length>=2&&radios.every(input=>input.name===names[i]&&input.type==='radio'&&input.required&&!input.checked),label+': '+key+' requires a choice');
+   assert.deepEqual(radios.map(input=>input.value),choices,label+': same '+key+' options');
+   return choices;
+  });
+  assert.deepEqual(answers[5],['Звонок','Telegram','MAX','WhatsApp','СМС'],label+': five contact methods');
+  const inputs=inputsIn(block),servicesInForm=inputs.filter(input=>input.name==='service');
+  assert.equal(servicesInForm.length,1,label+': one service context');
+  const [topic]=servicesInForm;
+  const modal=quizModal(service);
+  assert.doesNotMatch(modal,/data-shared-questions|name="gift"/,label+': keep the separate consultation modal');
+  const modalTopic=inputsIn(modal).find(input=>input.type==='hidden'&&input.name==='service')?.value;
+  assert.ok(topic.type==='hidden'&&topic.value&&[service.title,modalTopic].includes(topic.value),label+': retain the service context');
+  const contacts=inputsIn(steps.at(-1)),consent=inputs.filter(input=>input.name==='consent');
+  assert.ok(contacts.some(input=>input.name==='phone')&&contacts.some(input=>input.name==='consent'),label+': contacts remain last');
   assert.equal(consent.length,1,label+': one consent checkbox');
   assert.ok(consent[0].type==='checkbox'&&consent[0].required&&consent[0].checked&&!consent[0].disabled,label+': consent starts checked and remains editable and required');
-  const input=valid();delete input.gift;
-  for(const serviceChoice of fields('service'))for(const object of fields('object'))for(const timing of fields('timing'))for(const gift of gifts){
-   const selection={...input,service:serviceChoice.value,object:object.value,timing:timing.value,...(gift?{gift}:{})};
-   const lead=validateLead(selection);
-   assert.throws(()=>validateLead({...selection,consent:false}),label+': consent remains mandatory');
-   assert.equal(lead.service,serviceChoice.value,label+': preserve the selected service');
-   assert.equal(lead.object,object.value,label+': preserve the selected object');
-   assert.equal(lead.timing,timing.value,label+': preserve the selected schedule');
-   assert.equal(lead.gift,gift,label+': preserve the selected gift while keeping other consultations optional');
+  for(const channel of answers[5]){
+   const calculation=[topic.value,...answers.slice(0,-1).map(group=>group.at(-1)),channel].join(' · ');
+   const input={requestId:randomUUID(),form:'callback',variant:'mini-estimate',phone:valid().phone,consent:true,calculation};
+   assert.equal(validateLead(input).calculation,calculation,label+': preserve the context and all six answers');
+   assert.throws(()=>validateLead({...input,consent:false}),label+': consent remains mandatory');
   }
  }
 });

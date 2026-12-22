@@ -239,6 +239,17 @@ import {promotionMonth} from './promotion-month.mjs';
   return true;
  }
  document.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{el.setCustomValidity('');clearHint(el.closest('form'));}));
+ // The service consultation uses the same answer format as the floating estimate.
+ function leadFields(form){
+  const values=Object.fromEntries(new FormData(form));
+  if(!form.hasAttribute('data-shared-questions'))return {...values,form:form.dataset.leadForm};
+  const {name,phone,website,consent,service}=values;
+  const answers=[...form.querySelectorAll('input[type="radio"]:checked')].map(input=>{
+   const title=input.closest('fieldset').querySelector('legend').textContent.trim();
+   return title+' '+input.value;
+  });
+  return {name,phone,website,consent,form:'callback',variant:'mini-estimate',calculation:[service,...answers].join(' · ')};
+ }
  const quizDialog=document.querySelector('dialog#quiz-modal');
  const quizControllers=new Map();
  document.querySelectorAll('[data-lead-form="quiz"]').forEach(form=>{
@@ -342,8 +353,8 @@ import {promotionMonth} from './promotion-month.mjs';
    const submit=form.querySelector('[type="submit"]'),error=form.querySelector('.form-error');
    submitting=true;submit.disabled=true;submit.setAttribute('aria-busy','true');const old=submit.innerHTML;submit.textContent='Отправляем…';error.textContent='';
    try{
-    await loadConfig();if(!config.leadEndpoint)throw new Error('Отправка заявок через сайт пока не подключена. Позвоните нам по номеру '+contactPhone().text+'.');const values=Object.fromEntries(new FormData(form));id=id||crypto.randomUUID();
-    const {response,result}=await sendLead(config.leadEndpoint,{...values,consent:values.consent==='on',form:form.dataset.leadForm,attribution,page:location.pathname,requestId:id});
+    await loadConfig();if(!config.leadEndpoint)throw new Error('Отправка заявок через сайт пока не подключена. Позвоните нам по номеру '+contactPhone().text+'.');const values=leadFields(form);id=id||crypto.randomUUID();
+    const {response,result}=await sendLead(config.leadEndpoint,{...values,consent:values.consent==='on',attribution,page:location.pathname,requestId:id});
     if(!response.ok||result.ok!==true)throw new Error(result.message||'Не удалось отправить заявку.');
     retentionController?.leadSucceeded();
     showThanks(form,result.mode==='preview');
