@@ -1,0 +1,379 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<yml_catalog date="2026-12-22 22:59">
+  <shop>
+    <name>ArtBalkon</name>
+    <company>ИП Симанин Артем Юрьевич</company>
+    <url>https://artbalkon.site/</url>
+    <currencies><currency id="RUB" rate="1"/></currencies>
+    <categories>
+      <category id="101">Остекление балконов и лоджий в Москве и МО</category>
+      <category id="102">Утепление балконов и лоджий в Москве и МО</category>
+      <category id="103">Отделка балконов и лоджий в Москве и МО</category>
+      <category id="104">Балконы и лоджии под ключ в Москве и МО</category>
+      <category id="107">Холодное остекление балконов и лоджий в Москве и МО</category>
+      <category id="108">Тёплое остекление балконов и лоджий в Москве и МО</category>
+      <category id="109">Панорамное остекление балконов и лоджий в Москве и МО</category>
+      <category id="110">Французское остекление балконов и лоджий в Москве и МО</category>
+      <category id="111">Остекление и отделка балконов и лоджий в Москве и МО</category>
+      <category id="113">Раздвижное остекление балконов и лоджий в Москве и МО</category>
+      <category id="115">Отделка балконов и лоджий ПВХ-панелями в Москве и МО</category>
+      <category id="116">Отделка балконов и лоджий ламинатом в Москве и МО</category>
+      <category id="117">Отделка балконов и лоджий вагонкой в Москве и МО</category>
+      <category id="118">Укладка кварцвинила на балконе и лоджии в Москве и МО</category>
+      <category id="119">Отделка балконов стеновым паркетом в Москве и МО</category>
+      <category id="121">Объединение балкона или лоджии с комнатой в Москве и МО</category>
+    </categories>
+    <offers>
+      <offer id="101" available="true">
+        <url>https://artbalkon.site/osteklenie-balkonov/</url>
+        <categoryId>101</categoryId>
+        <picture>https://artbalkon.site/works-101-1.jpg?v=3496aef4aca8</picture>
+        <picture>https://artbalkon.site/works-101-2.jpg?v=c924b7d96ee8</picture>
+        <picture>https://artbalkon.site/works-101-3.jpg?v=24ce357fc4d7</picture>
+        <picture>https://artbalkon.site/works-101-4.jpg?v=0e6cec5b45c1</picture>
+        <picture>https://artbalkon.site/works-101-5.jpg?v=8847fb1cbc5e</picture>
+        <name>Остекление балконов и лоджий в Москве и МО</name>
+        <description>Бесплатно замерим балкон и подберём тёплые, холодные или панорамные окна.</description>
+        <collectionId>101</collectionId>
+      </offer>
+      <offer id="102" available="true">
+        <url>https://artbalkon.site/uteplenie-balkonov/</url>
+        <categoryId>102</categoryId>
+        <picture>https://artbalkon.site/works-102-1.jpg?v=c55aee6279c9</picture>
+        <picture>https://artbalkon.site/works-102-2.jpg?v=82f7e1246f27</picture>
+        <picture>https://artbalkon.site/works-102-3.jpg?v=29c42dbee5ac</picture>
+        <picture>https://artbalkon.site/works-102-4.jpg?v=e04bea6331ff</picture>
+        <picture>https://artbalkon.site/works-102-5.jpg?v=74ea15196580</picture>
+        <name>Утепление балконов и лоджий в Москве и МО</name>
+        <description>Утеплим пол, стены и потолок. Герметично заделаем стыки, в том числе у окон.</description>
+        <collectionId>102</collectionId>
+      </offer>
+      <offer id="103" available="true">
+        <url>https://artbalkon.site/otdelka-balkonov/</url>
+        <categoryId>103</categoryId>
+        <picture>https://artbalkon.site/works-103-1.jpg?v=8670f911ae11</picture>
+        <picture>https://artbalkon.site/works-103-2.jpg?v=e3644aede24c</picture>
+        <picture>https://artbalkon.site/works-103-3.jpg?v=a2f365a8be83</picture>
+        <picture>https://artbalkon.site/works-103-4.jpg?v=5db1f128a107</picture>
+        <picture>https://artbalkon.site/works-103-5.jpg?v=0ebc13fe5e72</picture>
+        <name>Отделка балконов и лоджий в Москве и МО</name>
+        <description>Подберём материалы для стен, пола и потолка. Установим светильники и розетки.</description>
+        <collectionId>103</collectionId>
+      </offer>
+      <offer id="104" available="true">
+        <url>https://artbalkon.site/</url>
+        <categoryId>104</categoryId>
+        <picture>https://artbalkon.site/works-104-1.jpg?v=2532ada76011</picture>
+        <picture>https://artbalkon.site/works-104-2.jpg?v=3c8fe1139266</picture>
+        <picture>https://artbalkon.site/works-104-3.jpg?v=2fa2d64d01d1</picture>
+        <picture>https://artbalkon.site/works-104-4.jpg?v=4c4eec992f1a</picture>
+        <picture>https://artbalkon.site/works-104-5.jpg?v=9321e4c24485</picture>
+        <name>Балконы и лоджии под ключ в Москве и МО</name>
+        <description>Одна команда остеклит, утеплит и отделает балкон. Все работы в одной смете.</description>
+        <collectionId>104</collectionId>
+      </offer>
+      <offer id="107" available="true">
+        <url>https://artbalkon.site/holodnoe-osteklenie/</url>
+        <categoryId>107</categoryId>
+        <picture>https://artbalkon.site/works-107-1.jpg?v=a2fb75aeaeca</picture>
+        <picture>https://artbalkon.site/works-107-2.jpg?v=4fb8c540f1d2</picture>
+        <picture>https://artbalkon.site/works-107-3.jpg?v=d17e6f1c4560</picture>
+        <picture>https://artbalkon.site/works-107-4.jpg?v=1578fe6b5a43</picture>
+        <picture>https://artbalkon.site/works-107-5.jpg?v=30cc2ececc3a</picture>
+        <name>Холодное остекление балконов и лоджий в Москве и МО</name>
+        <description>Установим лёгкие алюминиевые рамы. Защитим балкон от ветра, дождя и снега.</description>
+        <collectionId>107</collectionId>
+      </offer>
+      <offer id="108" available="true">
+        <url>https://artbalkon.site/teploe-osteklenie/</url>
+        <categoryId>108</categoryId>
+        <picture>https://artbalkon.site/works-108-1.jpg?v=0e0e86d88b79</picture>
+        <picture>https://artbalkon.site/works-108-2.jpg?v=a189b2a24635</picture>
+        <picture>https://artbalkon.site/works-108-3.jpg?v=4e784e07b816</picture>
+        <picture>https://artbalkon.site/works-108-4.jpg?v=6f4c56eed8df</picture>
+        <picture>https://artbalkon.site/works-108-5.jpg?v=4ce60af41c86</picture>
+        <name>Тёплое остекление балконов и лоджий в Москве и МО</name>
+        <description>Подберём профиль ПВХ и стеклопакеты для защиты от холода и уличного шума.</description>
+        <collectionId>108</collectionId>
+      </offer>
+      <offer id="109" available="true">
+        <url>https://artbalkon.site/panoramnoe-osteklenie/</url>
+        <categoryId>109</categoryId>
+        <picture>https://artbalkon.site/works-109-1.jpg?v=02f20e6353e9</picture>
+        <picture>https://artbalkon.site/works-109-2.jpg?v=032dc533ee69</picture>
+        <picture>https://artbalkon.site/works-109-3.jpg?v=8f42763dc7d9</picture>
+        <picture>https://artbalkon.site/works-109-4.jpg?v=9e870c449e20</picture>
+        <picture>https://artbalkon.site/works-109-5.jpg?v=73c5b74b0f26</picture>
+        <name>Панорамное остекление балконов и лоджий в Москве и МО</name>
+        <description>Учтём вид из комнаты при выборе высоты окон и расположения стоек.</description>
+        <collectionId>109</collectionId>
+      </offer>
+      <offer id="110" available="true">
+        <url>https://artbalkon.site/frantsuzskoe-osteklenie/</url>
+        <categoryId>110</categoryId>
+        <picture>https://artbalkon.site/works-110-1.jpg?v=9922f326fd94</picture>
+        <picture>https://artbalkon.site/works-110-2.jpg?v=33329aadad3e</picture>
+        <picture>https://artbalkon.site/works-110-3.jpg?v=92bf6ea0a6f0</picture>
+        <picture>https://artbalkon.site/works-110-4.jpg?v=871b61faca13</picture>
+        <picture>https://artbalkon.site/works-110-5.jpg?v=40374e5b4311</picture>
+        <name>Французское остекление балконов и лоджий в Москве и МО</name>
+        <description>Поставим окна от пола до потолка с прозрачными или матовыми нижними секциями.</description>
+        <collectionId>110</collectionId>
+      </offer>
+      <offer id="111" available="true">
+        <url>https://artbalkon.site/osteklenie-i-otdelka-balkonov/</url>
+        <categoryId>111</categoryId>
+        <picture>https://artbalkon.site/works-111-1.jpg?v=107f74a75ca9</picture>
+        <picture>https://artbalkon.site/works-111-2.jpg?v=f46721889f02</picture>
+        <picture>https://artbalkon.site/works-111-3.jpg?v=54988cbde108</picture>
+        <picture>https://artbalkon.site/works-111-4.jpg?v=8d08318457e6</picture>
+        <picture>https://artbalkon.site/works-111-5.jpg?v=fa92cc3006ea</picture>
+        <name>Остекление и отделка балконов и лоджий в Москве и МО</name>
+        <description>Установим окна, отделаем стены, пол и потолок. Смету согласуем до начала работ.</description>
+        <collectionId>111</collectionId>
+      </offer>
+      <offer id="113" available="true">
+        <url>https://artbalkon.site/razdvizhnoe-osteklenie/</url>
+        <categoryId>113</categoryId>
+        <picture>https://artbalkon.site/works-113-1.jpg?v=da0508367426</picture>
+        <picture>https://artbalkon.site/works-113-2.jpg?v=2823fdaed9f0</picture>
+        <picture>https://artbalkon.site/works-113-3.jpg?v=acddae957b1a</picture>
+        <picture>https://artbalkon.site/works-113-4.jpg?v=71ac8f8ba014</picture>
+        <picture>https://artbalkon.site/works-113-5.jpg?v=3eb11316d945</picture>
+        <name>Раздвижное остекление балконов и лоджий в Москве и МО</name>
+        <description>Створки скользят вдоль рамы. При открывании окна вещи останутся на подоконнике.</description>
+        <collectionId>113</collectionId>
+      </offer>
+      <offer id="115" available="true">
+        <url>https://artbalkon.site/otdelka-balkona-pvh-panelyami/</url>
+        <categoryId>115</categoryId>
+        <picture>https://artbalkon.site/works-115-1.jpg?v=522b9aa28470</picture>
+        <picture>https://artbalkon.site/works-115-2.jpg?v=780d46c49cfa</picture>
+        <picture>https://artbalkon.site/works-115-3.jpg?v=49a33441831c</picture>
+        <picture>https://artbalkon.site/works-115-4.jpg?v=1c5a8302976b</picture>
+        <picture>https://artbalkon.site/works-115-5.jpg?v=ea7884969988</picture>
+        <name>Отделка балконов и лоджий ПВХ-панелями в Москве и МО</name>
+        <description>Обошьём стены и потолок без штукатурки и покраски. Панели легко мыть.</description>
+        <collectionId>115</collectionId>
+      </offer>
+      <offer id="116" available="true">
+        <url>https://artbalkon.site/otdelka-balkona-laminatom/</url>
+        <categoryId>116</categoryId>
+        <picture>https://artbalkon.site/works-116-1.jpg?v=c77596987f4f</picture>
+        <picture>https://artbalkon.site/works-116-2.jpg?v=3640f6d95e3b</picture>
+        <picture>https://artbalkon.site/works-116-3.jpg?v=e1958a91e356</picture>
+        <picture>https://artbalkon.site/works-116-4.jpg?v=cd37b0e6e51d</picture>
+        <picture>https://artbalkon.site/works-116-5.jpg?v=1f76ed211c7d</picture>
+        <name>Отделка балконов и лоджий ламинатом в Москве и МО</name>
+        <description>Подберём влагостойкий ламинат в тон полу квартиры и отделаем им стены балкона.</description>
+        <collectionId>116</collectionId>
+      </offer>
+      <offer id="117" available="true">
+        <url>https://artbalkon.site/otdelka-balkona-vagonkoj/</url>
+        <categoryId>117</categoryId>
+        <picture>https://artbalkon.site/works-117-1.jpg?v=54628db8e843</picture>
+        <picture>https://artbalkon.site/works-117-2.jpg?v=b423e0ac6365</picture>
+        <picture>https://artbalkon.site/works-117-3.jpg?v=2122483f77fe</picture>
+        <name>Отделка балконов и лоджий вагонкой в Москве и МО</name>
+        <description>Обошьём балкон вагонкой. Защитим дерево от влаги и солнца, сохранив рисунок.</description>
+        <collectionId>117</collectionId>
+      </offer>
+      <offer id="118" available="true">
+        <url>https://artbalkon.site/otdelka-balkona-kvarcvinilom/</url>
+        <categoryId>118</categoryId>
+        <picture>https://artbalkon.site/works-118-1.jpg?v=fdd906b53717</picture>
+        <picture>https://artbalkon.site/works-118-2.jpg?v=02c7c55e84b7</picture>
+        <picture>https://artbalkon.site/works-118-3.jpg?v=7cc0a4df2c03</picture>
+        <picture>https://artbalkon.site/works-118-4.jpg?v=a22d0226374f</picture>
+        <picture>https://artbalkon.site/works-118-5.jpg?v=ba512e59b94c</picture>
+        <name>Укладка кварцвинила на балконе и лоджии в Москве и МО</name>
+        <description>Уложим кварцвинил на пол. Покрытие устойчиво к влаге и приглушает звук шагов.</description>
+        <collectionId>118</collectionId>
+      </offer>
+      <offer id="119" available="true">
+        <url>https://artbalkon.site/otdelka-balkona-derevom/</url>
+        <categoryId>119</categoryId>
+        <picture>https://artbalkon.site/works-119-1.jpg?v=d445ff7e19bc</picture>
+        <picture>https://artbalkon.site/works-119-2.jpg?v=daaa2587c997</picture>
+        <picture>https://artbalkon.site/works-119-3.jpg?v=d9ca4f46289c</picture>
+        <picture>https://artbalkon.site/works-119-4.jpg?v=93bd35f8e1e7</picture>
+        <picture>https://artbalkon.site/works-119-5.jpg?v=1f7b41ff2c0c</picture>
+        <name>Отделка балконов стеновым паркетом в Москве и МО</name>
+        <description>Обошьём стены планками из липы. Рельеф кладки сохранится даже после покраски.</description>
+        <collectionId>119</collectionId>
+      </offer>
+      <offer id="121" available="true">
+        <url>https://artbalkon.site/obedinenie-balkona-s-komnatoj/</url>
+        <categoryId>121</categoryId>
+        <picture>https://artbalkon.site/works-121-1.jpg?v=45150513521a</picture>
+        <picture>https://artbalkon.site/works-121-2.jpg?v=08dc130412f1</picture>
+        <picture>https://artbalkon.site/works-121-3.jpg?v=5230e3987f43</picture>
+        <picture>https://artbalkon.site/works-121-4.jpg?v=96a339fac636</picture>
+        <picture>https://artbalkon.site/works-121-5.jpg?v=77095ecacdde</picture>
+        <name>Объединение балкона или лоджии с комнатой в Москве и МО</name>
+        <description>Оценим возможность объединения. Подберём отделку лоджии в тон интерьеру комнаты.</description>
+        <collectionId>121</collectionId>
+      </offer>
+    </offers>
+    <collections>
+      <collection id="101">
+        <url>https://artbalkon.site/osteklenie-balkonov/</url>
+        <picture>https://artbalkon.site/works-101-1.jpg?v=3496aef4aca8</picture>
+        <picture>https://artbalkon.site/works-101-2.jpg?v=c924b7d96ee8</picture>
+        <picture>https://artbalkon.site/works-101-3.jpg?v=24ce357fc4d7</picture>
+        <picture>https://artbalkon.site/works-101-4.jpg?v=0e6cec5b45c1</picture>
+        <picture>https://artbalkon.site/works-101-5.jpg?v=8847fb1cbc5e</picture>
+        <name>Остекление балконов и лоджий в Москве и МО</name>
+        <description>Бесплатно замерим балкон и подберём тёплые, холодные или панорамные окна.</description>
+      </collection>
+      <collection id="102">
+        <url>https://artbalkon.site/uteplenie-balkonov/</url>
+        <picture>https://artbalkon.site/works-102-1.jpg?v=c55aee6279c9</picture>
+        <picture>https://artbalkon.site/works-102-2.jpg?v=82f7e1246f27</picture>
+        <picture>https://artbalkon.site/works-102-3.jpg?v=29c42dbee5ac</picture>
+        <picture>https://artbalkon.site/works-102-4.jpg?v=e04bea6331ff</picture>
+        <picture>https://artbalkon.site/works-102-5.jpg?v=74ea15196580</picture>
+        <name>Утепление балконов и лоджий в Москве и МО</name>
+        <description>Утеплим пол, стены и потолок. Герметично заделаем стыки, в том числе у окон.</description>
+      </collection>
+      <collection id="103">
+        <url>https://artbalkon.site/otdelka-balkonov/</url>
+        <picture>https://artbalkon.site/works-103-1.jpg?v=8670f911ae11</picture>
+        <picture>https://artbalkon.site/works-103-2.jpg?v=e3644aede24c</picture>
+        <picture>https://artbalkon.site/works-103-3.jpg?v=a2f365a8be83</picture>
+        <picture>https://artbalkon.site/works-103-4.jpg?v=5db1f128a107</picture>
+        <picture>https://artbalkon.site/works-103-5.jpg?v=0ebc13fe5e72</picture>
+        <name>Отделка балконов и лоджий в Москве и МО</name>
+        <description>Подберём материалы для стен, пола и потолка. Установим светильники и розетки.</description>
+      </collection>
+      <collection id="104">
+        <url>https://artbalkon.site/</url>
+        <picture>https://artbalkon.site/works-104-1.jpg?v=2532ada76011</picture>
+        <picture>https://artbalkon.site/works-104-2.jpg?v=3c8fe1139266</picture>
+        <picture>https://artbalkon.site/works-104-3.jpg?v=2fa2d64d01d1</picture>
+        <picture>https://artbalkon.site/works-104-4.jpg?v=4c4eec992f1a</picture>
+        <picture>https://artbalkon.site/works-104-5.jpg?v=9321e4c24485</picture>
+        <name>Балконы и лоджии под ключ в Москве и МО</name>
+        <description>Одна команда остеклит, утеплит и отделает балкон. Все работы в одной смете.</description>
+      </collection>
+      <collection id="107">
+        <url>https://artbalkon.site/holodnoe-osteklenie/</url>
+        <picture>https://artbalkon.site/works-107-1.jpg?v=a2fb75aeaeca</picture>
+        <picture>https://artbalkon.site/works-107-2.jpg?v=4fb8c540f1d2</picture>
+        <picture>https://artbalkon.site/works-107-3.jpg?v=d17e6f1c4560</picture>
+        <picture>https://artbalkon.site/works-107-4.jpg?v=1578fe6b5a43</picture>
+        <picture>https://artbalkon.site/works-107-5.jpg?v=30cc2ececc3a</picture>
+        <name>Холодное остекление балконов и лоджий в Москве и МО</name>
+        <description>Установим лёгкие алюминиевые рамы. Защитим балкон от ветра, дождя и снега.</description>
+      </collection>
+      <collection id="108">
+        <url>https://artbalkon.site/teploe-osteklenie/</url>
+        <picture>https://artbalkon.site/works-108-1.jpg?v=0e0e86d88b79</picture>
+        <picture>https://artbalkon.site/works-108-2.jpg?v=a189b2a24635</picture>
+        <picture>https://artbalkon.site/works-108-3.jpg?v=4e784e07b816</picture>
+        <picture>https://artbalkon.site/works-108-4.jpg?v=6f4c56eed8df</picture>
+        <picture>https://artbalkon.site/works-108-5.jpg?v=4ce60af41c86</picture>
+        <name>Тёплое остекление балконов и лоджий в Москве и МО</name>
+        <description>Подберём профиль ПВХ и стеклопакеты для защиты от холода и уличного шума.</description>
+      </collection>
+      <collection id="109">
+        <url>https://artbalkon.site/panoramnoe-osteklenie/</url>
+        <picture>https://artbalkon.site/works-109-1.jpg?v=02f20e6353e9</picture>
+        <picture>https://artbalkon.site/works-109-2.jpg?v=032dc533ee69</picture>
+        <picture>https://artbalkon.site/works-109-3.jpg?v=8f42763dc7d9</picture>
+        <picture>https://artbalkon.site/works-109-4.jpg?v=9e870c449e20</picture>
+        <picture>https://artbalkon.site/works-109-5.jpg?v=73c5b74b0f26</picture>
+        <name>Панорамное остекление балконов и лоджий в Москве и МО</name>
+        <description>Учтём вид из комнаты при выборе высоты окон и расположения стоек.</description>
+      </collection>
+      <collection id="110">
+        <url>https://artbalkon.site/frantsuzskoe-osteklenie/</url>
+        <picture>https://artbalkon.site/works-110-1.jpg?v=9922f326fd94</picture>
+        <picture>https://artbalkon.site/works-110-2.jpg?v=33329aadad3e</picture>
+        <picture>https://artbalkon.site/works-110-3.jpg?v=92bf6ea0a6f0</picture>
+        <picture>https://artbalkon.site/works-110-4.jpg?v=871b61faca13</picture>
+        <picture>https://artbalkon.site/works-110-5.jpg?v=40374e5b4311</picture>
+        <name>Французское остекление балконов и лоджий в Москве и МО</name>
+        <description>Поставим окна от пола до потолка с прозрачными или матовыми нижними секциями.</description>
+      </collection>
+      <collection id="111">
+        <url>https://artbalkon.site/osteklenie-i-otdelka-balkonov/</url>
+        <picture>https://artbalkon.site/works-111-1.jpg?v=107f74a75ca9</picture>
+        <picture>https://artbalkon.site/works-111-2.jpg?v=f46721889f02</picture>
+        <picture>https://artbalkon.site/works-111-3.jpg?v=54988cbde108</picture>
+        <picture>https://artbalkon.site/works-111-4.jpg?v=8d08318457e6</picture>
+        <picture>https://artbalkon.site/works-111-5.jpg?v=fa92cc3006ea</picture>
+        <name>Остекление и отделка балконов и лоджий в Москве и МО</name>
+        <description>Установим окна, отделаем стены, пол и потолок. Смету согласуем до начала работ.</description>
+      </collection>
+      <collection id="113">
+        <url>https://artbalkon.site/razdvizhnoe-osteklenie/</url>
+        <picture>https://artbalkon.site/works-113-1.jpg?v=da0508367426</picture>
+        <picture>https://artbalkon.site/works-113-2.jpg?v=2823fdaed9f0</picture>
+        <picture>https://artbalkon.site/works-113-3.jpg?v=acddae957b1a</picture>
+        <picture>https://artbalkon.site/works-113-4.jpg?v=71ac8f8ba014</picture>
+        <picture>https://artbalkon.site/works-113-5.jpg?v=3eb11316d945</picture>
+        <name>Раздвижное остекление балконов и лоджий в Москве и МО</name>
+        <description>Створки скользят вдоль рамы. При открывании окна вещи останутся на подоконнике.</description>
+      </collection>
+      <collection id="115">
+        <url>https://artbalkon.site/otdelka-balkona-pvh-panelyami/</url>
+        <picture>https://artbalkon.site/works-115-1.jpg?v=522b9aa28470</picture>
+        <picture>https://artbalkon.site/works-115-2.jpg?v=780d46c49cfa</picture>
+        <picture>https://artbalkon.site/works-115-3.jpg?v=49a33441831c</picture>
+        <picture>https://artbalkon.site/works-115-4.jpg?v=1c5a8302976b</picture>
+        <picture>https://artbalkon.site/works-115-5.jpg?v=ea7884969988</picture>
+        <name>Отделка балконов и лоджий ПВХ-панелями в Москве и МО</name>
+        <description>Обошьём стены и потолок без штукатурки и покраски. Панели легко мыть.</description>
+      </collection>
+      <collection id="116">
+        <url>https://artbalkon.site/otdelka-balkona-laminatom/</url>
+        <picture>https://artbalkon.site/works-116-1.jpg?v=c77596987f4f</picture>
+        <picture>https://artbalkon.site/works-116-2.jpg?v=3640f6d95e3b</picture>
+        <picture>https://artbalkon.site/works-116-3.jpg?v=e1958a91e356</picture>
+        <picture>https://artbalkon.site/works-116-4.jpg?v=cd37b0e6e51d</picture>
+        <picture>https://artbalkon.site/works-116-5.jpg?v=1f76ed211c7d</picture>
+        <name>Отделка балконов и лоджий ламинатом в Москве и МО</name>
+        <description>Подберём влагостойкий ламинат в тон полу квартиры и отделаем им стены балкона.</description>
+      </collection>
+      <collection id="117">
+        <url>https://artbalkon.site/otdelka-balkona-vagonkoj/</url>
+        <picture>https://artbalkon.site/works-117-1.jpg?v=54628db8e843</picture>
+        <picture>https://artbalkon.site/works-117-2.jpg?v=b423e0ac6365</picture>
+        <picture>https://artbalkon.site/works-117-3.jpg?v=2122483f77fe</picture>
+        <name>Отделка балконов и лоджий вагонкой в Москве и МО</name>
+        <description>Обошьём балкон вагонкой. Защитим дерево от влаги и солнца, сохранив рисунок.</description>
+      </collection>
+      <collection id="118">
+        <url>https://artbalkon.site/otdelka-balkona-kvarcvinilom/</url>
+        <picture>https://artbalkon.site/works-118-1.jpg?v=fdd906b53717</picture>
+        <picture>https://artbalkon.site/works-118-2.jpg?v=02c7c55e84b7</picture>
+        <picture>https://artbalkon.site/works-118-3.jpg?v=7cc0a4df2c03</picture>
+        <picture>https://artbalkon.site/works-118-4.jpg?v=a22d0226374f</picture>
+        <picture>https://artbalkon.site/works-118-5.jpg?v=ba512e59b94c</picture>
+        <name>Укладка кварцвинила на балконе и лоджии в Москве и МО</name>
+        <description>Уложим кварцвинил на пол. Покрытие устойчиво к влаге и приглушает звук шагов.</description>
+      </collection>
+      <collection id="119">
+        <url>https://artbalkon.site/otdelka-balkona-derevom/</url>
+        <picture>https://artbalkon.site/works-119-1.jpg?v=d445ff7e19bc</picture>
+        <picture>https://artbalkon.site/works-119-2.jpg?v=daaa2587c997</picture>
+        <picture>https://artbalkon.site/works-119-3.jpg?v=d9ca4f46289c</picture>
+        <picture>https://artbalkon.site/works-119-4.jpg?v=93bd35f8e1e7</picture>
+        <picture>https://artbalkon.site/works-119-5.jpg?v=1f7b41ff2c0c</picture>
+        <name>Отделка балконов стеновым паркетом в Москве и МО</name>
+        <description>Обошьём стены планками из липы. Рельеф кладки сохранится даже после покраски.</description>
+      </collection>
+      <collection id="121">
+        <url>https://artbalkon.site/obedinenie-balkona-s-komnatoj/</url>
+        <picture>https://artbalkon.site/works-121-1.jpg?v=45150513521a</picture>
+        <picture>https://artbalkon.site/works-121-2.jpg?v=08dc130412f1</picture>
+        <picture>https://artbalkon.site/works-121-3.jpg?v=5230e3987f43</picture>
+        <picture>https://artbalkon.site/works-121-4.jpg?v=96a339fac636</picture>
+        <picture>https://artbalkon.site/works-121-5.jpg?v=77095ecacdde</picture>
+        <name>Объединение балкона или лоджии с комнатой в Москве и МО</name>
+        <description>Оценим возможность объединения. Подберём отделку лоджии в тон интерьеру комнаты.</description>
+      </collection>
+    </collections>
+  </shop>
+</yml_catalog>
