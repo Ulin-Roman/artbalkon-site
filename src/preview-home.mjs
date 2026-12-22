@@ -228,7 +228,7 @@ function miniEstimate(consent,uiIcon){
   <dialog id="ab-mini-panel" aria-labelledby="ab-mini-title">
    <div class="ab-mini-head">
     ${avatar}
-    <div><strong id="ab-mini-title">Светлана</strong><small>Рассчитаю цену</small></div>
+    <div><strong id="ab-mini-title">Светлана</strong><small>Рассчитать стоимость</small></div>
     <button class="ab-mini-close" type="button" aria-label="Свернуть расчёт"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M5 5l10 10M5 15 15 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
    </div>
    <div class="ab-mini-body">
