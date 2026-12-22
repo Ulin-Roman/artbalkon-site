@@ -44,6 +44,7 @@ function prepareProjectThumbs(html){
  console.log('Portfolio previews: '+projectThumbs.size+' WebP thumbnails built with '+encoder);
  return encoder;
 }
+const promotionPhotos=['/assets/promo-electrics.jpg','/assets/promo-heated-floor.jpg','/assets/promo-ceiling-dryer.jpg'];
 const optimizeHtml=(html,pagePath)=>html.replace(/https:\/\/[^"\s<>]+\/assets\/[^"\s<>]+/g,url=>{
  const asset='/assets/'+url.split('/assets/')[1],entry=responsiveImages[asset];
  return entry?url.replace(asset,entry.src):url;
@@ -121,7 +122,7 @@ const optimizeHtml=(html,pagePath)=>html.replace(/https:\/\/[^"\s<>]+\/assets\/[
    `max(220px, ${Math.round(270*ratio)}px)`
   ].join(', ');
  }
- else if(['/assets/promo-electrics.jpg','/assets/promo-heated-floor.jpg','/assets/promo-ceiling-dryer.jpg'].includes(src)){
+ else if(promotionPhotos.includes(src)){
   const ratio=entry.width/entry.height;
   if(!Number.isFinite(ratio)||ratio<=0)throw Error('Missing promotion photo dimensions: '+src);
   // Four desktop columns, two below 900px; include the cover crop and hover scale.
@@ -217,7 +218,7 @@ async function redirect(path,target,label){
  permanentRedirects.push({path,target});
 }
 const home=previewHome();
-const responsivePreviews=makePreviews(prepareProjectThumbs(home));
+const responsivePreviews=makePreviews(prepareProjectThumbs(home),new Set(promotionPhotos.map(src=>responsiveImages[src].src)));
 await page('/',home,{description:serviceSeo['balkon-pod-klyuch'].metaDescription,image:imageAsset('owner-projects/balcony-office-after.webp')});
 const bundledServiceSlugs=new Set(['balkon-pod-klyuch','krysha-nad-balkonom','mebel-dlya-balkona','elektrika-na-balkone']);
 // These pages offer an individual quote while their starting prices are hidden.

@@ -39,7 +39,7 @@ export function splitSections(css){
 
 // Only content-addressed derivatives get the long cache lifetime. Originals
 // remain available to the viewer and the comparison dialog via src/data-*.
-export function makePreviews(encoder){
+export function makePreviews(encoder,promotions=new Set()){
   if(!encoder)return html=>html;
   const dir='/assets/preview-sizes',cache=new Map();
   mkdirSync('dist'+dir,{recursive:true});
@@ -48,7 +48,7 @@ export function makePreviews(encoder){
     if(cache.has(key))return cache.get(key);
     const input='dist'+source,output='dist'+dir+'/next.webp';
     // Keep full-size gallery assets intact. Compress only the intermediate covers.
-    const quality=width<=200?'76':(width===448||width===688)?'77':'82';
+    const quality=width<=200?'76':(width===448||width===688||promotions.has(source)||source.startsWith('/assets/quiz-'))?'77':'82';
     const args=encoder==='cwebp'
       ?['-quiet','-q',quality,'-m','3','-resize',String(width),'0',input,'-o',output]
       :[input,'-auto-orient','-strip','-resize',width+'x','-quality',quality,output];
@@ -68,7 +68,9 @@ export function makePreviews(encoder){
     const consultant=src==='/assets/callback-consultant-v9-320.webp';
     const scene=tag.includes('data-calc-fallback');
     const gift=src==='/assets/promo-gift-gold.webp';
-    if(!owner&&!album&&!consultant&&!scene&&!gift)return tag;
+    const quiz=src==='/assets/quiz-balcony-beige.webp'||src==='/assets/quiz-loggia-brick.webp';
+    const promo=promotions.has(src);
+    if(!owner&&!album&&!consultant&&!scene&&!gift&&!quiz&&!promo)return tag;
     const set=new Map();
     const original=tag.match(/\ssrcset="([^"]+)"/)?.[1]||'';
     for(const item of original.split(',')){
@@ -84,7 +86,20 @@ export function makePreviews(encoder){
       set.set(width,src);
       sizes='(max-width:767px) 92vw, (max-width:1513px) 46vw, 652px';
     }
-    if(gift){
+    if(quiz){
+      // Both the floating and inline quizzes use these two lazy images.
+      // Let the browser use the actual card width when supported.
+      const max=Number(tag.match(/\swidth="(\d+)"/)?.[1]);
+      if(!(max>0))return tag;
+      sizes='auto, (max-width:640px) 44vw, 280px';
+      for(const width of [192,320,448,576]){
+        if(width<max)set.set(width,variant(src,width));
+      }
+      set.set(max,src);
+    }else if(promo){
+      // Small cards at 1.75–2x no longer need to jump from 320 to 640.
+      for(const width of [384,448])set.set(width,variant(src,width));
+    }else if(gift){
       sizes='(max-width:640px) 76px, 98px';
       set.set(144,variant(src,144));
       set.set(256,src);
