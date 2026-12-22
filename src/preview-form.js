@@ -1,5 +1,7 @@
 import './preview-portfolio.js';
-import {phoneIsValid} from '../public/phone-mask.mjs';
+// The main lead handler owns validation and enabling submit. If it failed to load,
+// both forms must stay disabled and must never navigate with phone data.
+const syncLead=form=>form.dispatchEvent(new Event('ab:sync-submit'));
 
 function bindServiceMenu(menu,desktop){
  if(!menu)return;
@@ -98,8 +100,6 @@ if(options&&contact){
  const size=form.querySelector('[data-ab-size]');
  const lengthLabel=options.querySelector('[data-ab-length]');
  const nameInput=form.elements.namedItem('name');
- const number=form.elements.namedItem('phone');
- const consent=form.elements.namedItem('consent');
  const submit=form.querySelector('[type="submit"]');
  const get=name=>form.elements.namedItem(name).value;
  let project='',houseQuote=false;
@@ -124,16 +124,10 @@ if(options&&contact){
   description.textContent=project?'По образцу «'+project+'»':'';
   form.elements.calculation.value=[summary.textContent,size.textContent,description.textContent,get('channel')].filter(Boolean).join(' · ');
  }
- function updateSubmit(){
-  if(!submit.isConnected||submit.hasAttribute('aria-busy'))return;
-  submit.disabled=!nameInput.value.trim()||!phoneIsValid(number.value)||!consent.checked;
- }
  options.addEventListener('change',e=>{
    if(['service','object'].includes(e.target.name))project='';
    summarize();
  });
- form.addEventListener('input',updateSubmit);
- form.addEventListener('change',updateSubmit);
  form.addEventListener('submit',summarize,true);
  const channels=form.querySelector('.ab-channel');
  channels.addEventListener('change',summarize);
@@ -153,7 +147,7 @@ if(options&&contact){
    if(chat&&call.checked)messenger.checked=true;
    contactHeading.textContent=phone?'Рассчитаем цену по вашим параметрам по телефону':chat?'Рассчитаем цену по вашим параметрам и отправим в мессенджер':defaultHeading;
    summarize();
-   updateSubmit();
+   syncLead(form);
    nameInput.autofocus=matchMedia('(pointer: fine)').matches;
    contact.showModal();
    contact.scrollTop=0;
@@ -191,7 +185,7 @@ if(options&&contact){
      }
      up.classList.toggle('ab-near-action',visible.size>0);
    });
-   for(const action of document.querySelectorAll('.ab-request,.ab-album'))observer.observe(action);
+   for(const action of document.querySelectorAll('.ab-request,.ab-tg-work,.ab-work,.before-after-card'))observer.observe(action);
  }
  addEventListener('hashchange',expandTarget);
  addEventListener('pageshow',()=>{summarize();expandTarget()});
@@ -210,11 +204,6 @@ function bindMiniEstimate(root,topic){
  const submit=form.querySelector('[type=submit]');
  const answers=[];
  let index=0,advanceTimer;
- function validate(){
-  if(!submit.isConnected||submit.hasAttribute('aria-busy'))return;
-  const {phone,consent}=form.elements;
-  submit.disabled=!phoneIsValid(phone.value)||!consent.checked;
- }
  function review(){
   const summary=answers.map((answer,i)=>{
    const key=steps[i].dataset.question;
@@ -223,7 +212,7 @@ function bindMiniEstimate(root,topic){
   });
   form.elements.calculation.value=[topic,...summary].filter(Boolean).join(' · ');
   form.querySelector('.ab-review').textContent=summary.join(' · ');
-  validate();
+  syncLead(form);
  }
  function display(next){
   clearTimeout(advanceTimer);
@@ -287,8 +276,6 @@ function bindMiniEstimate(root,topic){
  document.addEventListener('pointerdown',e=>{
   if(panel.open&&!root.contains(e.target))collapse();
  });
- form.addEventListener('input',validate);
- form.addEventListener('change',validate);
  new MutationObserver(()=>{
   if(!submit.isConnected){
    back.hidden=true;
