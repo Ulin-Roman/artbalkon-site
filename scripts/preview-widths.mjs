@@ -53,6 +53,12 @@ function verify(servicePaths){
      const paragraphs=card.querySelectorAll('p'),bounds=card.getBoundingClientRect();
      test(fits(card)&&paragraphs.length,'review card '+(index+1));
      test(/\b20\d{2}$/.test(clean(card.querySelector('.review-date').textContent)),'review date with year '+(index+1));
+     const author=card.querySelector('.review-author');
+     const edge=(author.offsetWidth?author:card.querySelector('.review-byline')).getBoundingClientRect().right;
+     const date=card.querySelector('.review-date').getBoundingClientRect();
+     const stars=card.querySelector('.review-stars').getBoundingClientRect();
+     test(Math.abs(date.right-edge)<1,'right-aligned review date '+(index+1));
+     test(date.bottom<=stars.top+1||date.left>=stars.right,'review date clear of stars '+(index+1));
      const photos=[...card.querySelectorAll('.review-photos a')];
      test(photos.length===2&&photos.every(a=>fits(a)&&a.querySelector('img')?.src===a.href&&a.querySelector('img').srcset.includes('384w')),'two responsive photos per review');
      for(const p of paragraphs){
@@ -648,6 +654,17 @@ function verify(servicePaths){
         if(!frame.hasAttribute('data-legal')){
           checkTextGrid(frame);
           checkReviews(frame);
+          const mini=doc.querySelector('#ab-mini-panel .ab-mini-head small');
+          if(mini&&mini.textContent.trim()!=='Рассчитать стоимость')throw Error('Mini quiz subtitle');
+          const top=doc.querySelector('.finish-calc-topline');
+          if(top){
+            for(const [field,group] of [['.finish-calc-gift',px<=700?'floor':'walls'],['[name=length]','exterior'],['[name=width]','lighting']]){
+              const a=top.querySelector(field).getBoundingClientRect();
+              const b=doc.querySelector('[data-calc-group="'+group+'"]').getBoundingClientRect();
+              if(!a.width||Math.abs(a.left-b.left)>1||Math.abs(a.right-b.right)>1)
+                throw Error(frame.contentWindow.location.pathname+' '+px+'px: calculator grid '+field);
+            }
+          }
         }
       }
     }
