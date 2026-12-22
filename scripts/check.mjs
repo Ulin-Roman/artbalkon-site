@@ -1,3 +1,4 @@
+import {serviceGalleries} from '../src/service-galleries.mjs';
 import {checkFaq} from './faq-check.mjs';
 import {checkMarkup} from './markup-check.mjs';
 import {newLandingDefinitions,newLandingSlugs,showHeroPrices} from '../src/landing-pages.mjs';
@@ -8,7 +9,7 @@ const beforeWindowSources = new Map(Object.entries(beforeWindowCorrections).map(
 const originalWindowBefore = before => { const prior = beforeGeometrySources.get(before) || before; return beforeWindowSources.get(prior) || prior; };
 import {portfolioDisplayTitles} from '../src/portfolio-titles.mjs';
 import {portfolioCaseId} from '../src/portfolio-case-ids.mjs';
-import {promotionMonth} from '../public/promotion-month.mjs';
+import {promotionDeadline} from '../public/promotion-month.mjs';
 import {beforeWeatherAssets} from '../src/before-weather.mjs';
 import {readFile,readdir,stat} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
@@ -53,6 +54,7 @@ for(const html of [renderHome(),...services.map(s=>servicePageWithSeo(s))]){
 }
 const requiredLocation='в Москве и Московской области';
 const bundledServiceSlugs=['krysha-nad-balkonom','mebel-dlya-balkona','elektrika-na-balkone'];
+// Regression coverage of the original full service template. The Pages version is checked below after compilation.
 const homeHtml=renderHome();
 
 // Both glazing choices must be readable together without interaction.
@@ -114,7 +116,9 @@ for(const [label,html,service] of consultationPages){
  assert.equal(blocks.length,1,label+': keep one existing consultation block');
  const block=blocks[0][0];
  assert.equal(block,quiz(service,{sharedQuestions:true}),label+': render the shared service consultation');
- assert.doesNotMatch(block,/data-estimate-stage|data-estimate-preview|name="gift"|quiz-next-button|>Далее/u,label+': keep the consultation layout and advance on selection');
+ assert.doesNotMatch(block,/data-estimate-stage|data-estimate-preview|name="gift"|quiz-shortcuts/u,label+': keep the consultation separate from the legacy estimate');
+ assert.match(block,/class="quiz-controls"[\s\S]*class="quiz-step-progress"[\s\S]*aria-label="Назад"[\s\S]*class="quiz-next-button" disabled>Далее/u,label+': progress and navigation share the footer');
+ assert.equal((block.match(/class="quiz-lock"/g)||[]).length,2,label+': two locked bonuses');
  assert.match(block,/<form\b(?=[^>]*\bdata-shared-questions\b)(?=[^>]*\bdata-lead-form="quiz")(?=[^>]*\bdata-total-steps="7")/,label+': six questions followed by contact details');
  assert.deepEqual([...block.matchAll(/<fieldset\b[^>]*\bdata-step="(\d+)"/g)].map(m=>Number(m[1])),[0,1,2,3,4,5,6],label+': consecutive consultation steps');
 }
@@ -128,14 +132,13 @@ for(const [label,html] of inlineEstimatePages){
  assert.equal(formAttributes['data-lead-form'],'quiz',label+': preserve the lead endpoint contract');
  const knownObject=/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bname="object")[^>]*>/.test(form);
  const stages=[...form.matchAll(/<fieldset\b([^>]*)>([\s\S]*?)<\/fieldset>/g)].map(([,tag,body])=>({attributes:estimateAttributes(tag),body}));
- for(const stage of stages.slice(0,-1)){const radios=[...stage.body.matchAll(/<input\b([^>]*)>/g)].map(([,tag])=>estimateAttributes(tag)).filter(input=>input.type==='radio');assert.ok(radios.length,label+': answer choices are present');assert.ok(radios.every(input=>!input.checked),label+': start each calculation step without a selected answer');}
+ for(const stage of stages.slice(0,-1)){const radios=[...stage.body.matchAll(/<input\b([^>]*)>/g)].map(([,tag])=>estimateAttributes(tag)).filter(input=>input.type==='radio');assert.ok(radios.length,label+': answer choices are present');assert.ok(radios.every(input=>input.required&&!input.checked),label+': wait for an explicit answer before advancing');}
  const expectedStages=[...knownObject?[]:['object'],'goal','timing','gift','contact'];
  assert.equal(Number(formAttributes['data-total-steps']),expectedStages.length,label+': known objects shorten the quiz');
  assert.deepEqual(stages.map(stage=>stage.attributes['data-estimate-stage']),expectedStages,label+': preserve the ordered calculation stages');
  assert.deepEqual(stages.map(stage=>stage.attributes['data-step']),expectedStages.map((_,index)=>String(index)),label+': preserve consecutive navigation');
  assert.deepEqual(stages.map(stage=>Object.hasOwn(stage.attributes,'hidden')),expectedStages.map((_,index)=>index!==0),label+': only the first step starts visible');
- for(const name of ['service','object','timing','detail','gift','variant','phone','consent'])assert.ok(form.includes('name="'+name+'"'),label+': preserve '+name);
- assert.doesNotMatch(form,/name="name"|Ваше имя|Как к вам обращаться/,label+': phone-only estimate');
+ for(const name of ['service','object','timing','detail','gift','name','phone','consent'])assert.ok(form.includes('name="'+name+'"'),label+': preserve '+name);
  const giftStage=stages.at(-2),finalStage=stages.at(-1);
  assert.equal(finalStage.attributes['data-estimate-stage'],'contact',label+': contacts are the final separate stage');
  for(const stage of stages.slice(0,-2))assert.doesNotMatch(stage.body,/\bname="gift"/,label+': gifts belong to their own step');
@@ -145,7 +148,7 @@ for(const [label,html] of inlineEstimatePages){
  assert.deepEqual(new Set(gifts.map(input=>input.value)),new Set(['Светильник и розетки','Тёплый пол','Потолочная сушилка','Подарочная карта']),label+': preserve the four gifts');
  assert.ok(gifts.every(input=>input.name==='gift'&&input.type==='radio'&&input.required),label+': the gift step contains only gift choices');
  assert.equal(gifts.find(input=>input.value==='Подарочная карта')['data-estimate-photo'],'gift-4',label+': gift card uses its dedicated preview');
- for(const name of ['phone','consent'])assert.ok(finalStage.body.includes('name="'+name+'"'),label+': contact step preserves '+name);
+ for(const name of ['name','phone','consent'])assert.ok(finalStage.body.includes('name="'+name+'"'),label+': contact step preserves '+name);
  assert.doesNotMatch(finalStage.body,/\bname="gift"/,label+': contacts do not repeat gifts');
  const section=html.match(/<section\b(?=[^>]*\bproject-estimate-section\b)[^>]*>[\s\S]*?<\/section>/)?.[0];
  assert.ok(section,label+': keep the estimate section');
@@ -163,7 +166,7 @@ for(const [label,html] of inlineEstimatePages){
  assert.ok(form.includes('id="step-count-inline"')&&form.includes('Шаг 1 из '+stages.length),label+': show the initial step count');
  const buttons=[...form.matchAll(/<button\b([^>]*)>/g)].map(([,tag])=>estimateAttributes(tag));
  assert.ok(buttons.find(button=>button.class?.split(/\s+/).includes('back-button'))?.disabled,label+': disable back on the first step');
- assert.doesNotMatch(form,/quiz-next-button|>Далее/u,label+': inline answers advance without a separate button');
+ assert.ok(!buttons.some(button=>button.class?.split(/\s+/).includes('quiz-next-button')),label+': answers advance without a Next button');
  const submit=buttons.filter(button=>button.type==='submit');
  assert.equal(submit.length,1,label+': one final submit action');
  assert.ok(submit[0].hidden,label+': wait until the contact step before submitting');
@@ -447,7 +450,6 @@ if(!staticOnly){
 }
 async function walk(dir){const files=[];for(const ent of await readdir(dir,{withFileTypes:true})){const path=join(dir,ent.name);files.push(...ent.isDirectory()?await walk(path):[path]);}return files;}
 const files=await walk(root),pages=files.filter(f=>f.endsWith('.html'));let refs=0;
-const currentPromotionMonth=promotionMonth().month;
 const titles=new Map(),descriptions=new Map(),canonicals=new Map(),indexedCanonicals=new Set(),contentCanonicals=new Set(),contentFiles=new Set(),pageHtml=new Map();
 for(const file of pages){
  const html=await readFile(file,'utf8'),isRedirect=html.includes('http-equiv="refresh"'),isNoindex=html.includes('name="robots" content="noindex');
@@ -467,6 +469,12 @@ for(const file of pages){
  checkMarkup(html,file);
  const leadForms=[...html.matchAll(/<form\b(?=[^>]*\bdata-lead-form=)[^>]*>[\s\S]*?<\/form>/g)];
  for(const [form] of leadForms){
+  const consents=form.match(/<input\b(?=[^>]*\bname="consent")[^>]*>/g)||[];
+  const label=file+' '+form.match(/data-lead-form="([^"]+)"/)?.[1];
+  assert.equal(consents.length,1,label+': one consent control per lead form');
+  assert.match(consents[0],/\btype="checkbox"/,label+': consent checkbox');
+  assert.match(consents[0],/\srequired(?:\s|=|>)/,label+': consent required');
+  assert.match(consents[0],/\schecked(?:\s|=|>)/,label+': consent checked by default');
   const submitButtons=[...form.matchAll(/<button\b(?=[^>]*\btype="submit")[^>]*>/g)];
   assert.ok(submitButtons.length,file+': lead form needs a submit button');
   for(const [button] of submitButtons)assert.match(button,/\sdisabled(?:\s|=|>)/,file+': submit must stay disabled until its JavaScript listener is attached');
@@ -492,21 +500,22 @@ for(const file of pages){
  const isUtilityPage=['privacy/index.html','consent/index.html','404.html'].includes(localPath);
  const isContentPage=!isRedirect&&!isUtilityPage;
  if(isContentPage){
-  const months=[...html.matchAll(/<span\b(?=[^>]*\bdata-promotion-month\b)[^>]*>([^<]+)<\/span>/g)].map(match=>match[1]);
-  assert.ok(months.length>=2,file+': promotion badge and dialog must expose their month');
-  assert.ok(months.every(month=>month===currentPromotionMonth),file+': promotion must use the current Moscow month');
-  const labels=[...html.matchAll(/<button\b(?=[^>]*\bdata-promotion-label\b)[^>]*>/g)];
-  assert.ok(labels.length,file+': promotion badge must expose its accessible label');
-  for(const [tag] of labels)assert.equal(tag.match(/aria-label="([^"]+)"/)?.[1],`Акция до конца ${currentPromotionMonth} — выбрать подарок`,file+': accessible promotion month must match');
-  const visibleText=html.replace(/<[^>]*>/g,'');
-  for(const [,month] of visibleText.matchAll(/до конца\s+([\p{L}]+)/gu))assert.equal(month,currentPromotionMonth,file+': no stale promotion deadline');
+  const badge=html.match(/<button\b[^>]*\bdata-gift-open\b[^>]*>[\s\S]*?<\/button>/g)||[];
+  assert.equal(badge.length,1,file+': single gift badge');
+  assert.equal(badge[0].replace(/<[^>]*>/g,''),'Подарок до '+promotionDeadline,file+': gift badge deadline');
+  assert.ok(badge[0].includes('aria-label="Подарок до '+promotionDeadline+' — выбрать подарок"'),file+': accessible gift deadline');
+  const offer=html.match(/<h2 id="gift-title">([\s\S]*?)<\/h2>/)?.[1];
+  assert.ok(offer?.includes('до '+promotionDeadline+' подарок на выбор'),file+': gift dialog deadline');
+  assert.doesNotMatch(html,/data-promotion-(?:month|label)|Подарок до конца|Акция до конца/,file+': no rolling gift deadline');
  }
  if(isContentPage)contentFiles.add(file);
  const expectedRobots=staticOnly||isRedirect||isUtilityPage?'noindex,follow':'index,follow,max-image-preview:large';
  assert.ok(html.includes('<meta name="robots" content="'+expectedRobots+'">'),file+': wrong robots directive for this build and page type');
- assert.equal((html.match(/\bid="about"/g)||[]).length,isContentPage?1:0,file+': every content page must contain About once');
- assert.equal((html.match(/\bid="waste-removal"/g)||[]).length,isContentPage?1:0,file+': every content page must contain waste removal once');
- if(isContentPage)assert.match(html,/<section\b[^>]*id="about"[^>]*>[\s\S]*?<\/section>\s*<section\b[^>]*id="waste-removal"/,file+': waste removal must immediately follow About');
+ const isServicePage=isContentPage&&localPath!=='index.html';
+ assert.equal((html.match(/\bid="about"/g)||[]).length,isServicePage?1:0,file+': About belongs on service pages only');
+ assert.equal((html.match(/\bid="waste-removal"/g)||[]).length,isServicePage?1:0,file+': waste removal belongs on service pages only');
+ if(isServicePage)assert.match(html,/<section\b[^>]*id="about"[^>]*>[\s\S]*?<\/section>\s*<section\b[^>]*id="waste-removal"/,file+': waste removal must immediately follow About');
+ assert.doesNotMatch(html,/href="[^"]*#services"|id="cold-warm-balcony"/,file+': no removed comparison or service section links');
  assert.ok(!/визуализац/i.test(html),file+' must use neutral customer-facing copy, including metadata and image descriptions');
  const canonical=html.match(/<link rel="canonical" href="([^"]+)"/)?.[1],title=html.match(/<title>([^<]+)<\/title>/)?.[1];
  assert.match(html,/<html lang="ru"/,'Page language must be Russian: '+file);
@@ -602,7 +611,27 @@ for(const file of pages){
   assert.ok(!responsiveImages['/'+asset]||responsiveImages['/'+asset].src==='/'+asset,file+' comparison still loads an unoptimized source');
  }
  const comparisonPairs=[...galleryHtml.matchAll(/data-before="([^"]+)" data-after="([^"]+)"/g)].map(match=>match[1]+'|'+match[2]);
- if(html.includes('service-page-faq'))assert.ok(comparisonPairs.length>=1,file+' must have relevant before/after examples');
+ const serviceGallery=serviceGalleries[localPath.replace(/\/index\.html$/,'')];
+ if(serviceGallery){
+  const grid=html.match(/<section class="pvc-works"[\s\S]*?<\/section>/)?.[0]||'';
+  const links=Array.from(grid.matchAll(/<a class="pvc-photo" href="([^"]+)"/g),m=>m[1]);
+  assert.ok(links.length&&new Set(links).size===links.length,file+' distinct gallery photos');
+  assert.deepEqual(links,serviceGallery.photos.map(([src])=>base+'assets/'+src),file+' only the selected service images');
+  assert.equal((grid.match(/<img\b/g)||[]).length,links.length,file+' no extra photos');
+  assert.equal((grid.match(/<li>/g)||[]).length,3,file+' three service benefits');
+  assert.equal(comparisonPairs.length,0,file+' no mixed comparisons');
+  assert.doesNotMatch(html,/id="ab-projects"/,file+' no unrelated projects');
+  assert.equal(grid.includes('data-service-estimate'),!!serviceGallery.individual,file+' gallery quote mode');
+  assert.doesNotMatch(grid,/pvc-actions|pvc-calculate|data-quiz-open/,file+' no duplicate actions below photos');
+  if(serviceGallery.examples){
+   assert.ok(grid.includes('иллюстраций')&&!grid.includes('Наши работы'),file+' label design examples');
+   assert.ok(links.every(link=>link.includes('/landing-gallery-v1/')),file+' service design examples');
+  }else assert.ok(links.every(link=>/\/(?:owner-projects\/|service-gallery-v2\/real-after-)/.test(link)),file+' verified photos only');
+  if(localPath==='otdelka-balkona-pvh-panelyami/index.html'){
+   assert.equal(links.length,18,'Keep all 18 PVC photos');
+   assert.ok(links.every(src=>src.includes('/owner-projects/drive-pvc-')),'Only PVC photos in this gallery');
+  }
+ }else if(html.includes('service-page-faq'))assert.ok(comparisonPairs.length>=1,file+' must have relevant before/after examples');
  if(comparisonPairs.length)assert.equal(new Set(comparisonPairs).size,comparisonPairs.length,file+' repeats before/after images');
  for(const m of html.matchAll(/\s(?:href|src|poster|data-(?:src|poster|mobile-src|mobile-poster))="([^"<>]+)"/g)){
   const url=m[1];if(!url.startsWith('/')&&!url.startsWith('#'))continue;
@@ -779,6 +808,26 @@ for(const source of ['calculator-scene.mjs','calculator-scene-loader.mjs'])await
 const builtApp=await readFile(join(root,'app.js'),'utf8');
 assert.match(builtApp,/calculator-scene\.js\?v=[a-f0-9]{12}/,'Lazy calculator module must have a cache version');
 const home=await readFile(join(root,'index.html'),'utf8');
+const orderedAnchors=['ab-quick','before-after','finishing-calculator','reviews','video-process','complex-options','callback','contacts'];
+let lastAnchor=-1;
+for(const anchor of orderedAnchors){
+ const start=home.indexOf('id="'+anchor+'"');
+ assert.ok(start>lastAnchor,'Missing or misplaced homepage section: '+anchor);
+ lastAnchor=start;
+}
+assert.match(home,/preview-home-[A-Z0-9]+[.]css/);
+assert.match(home,/preview-form-[A-Z0-9]+[.]js/);
+assert.ok(!home.includes('class="landing-price"'),'No unconfirmed turnkey price');
+assert.equal((home.match(/class="ab-work"/g)||[]).length,3,'Three real projects in the homepage gallery');
+for(const source of ['owner-projects/balcony-office','social-telegram-finishing-v1','social-vk-finishing-v1']){
+ const rawGallery=await readFile('src/preview-portfolio.html','utf8');
+ assert.ok(rawGallery.includes(source),'Missing portfolio source: '+source);
+}
+assert.ok(home.includes('name="length" value="Не знаю"')&&home.includes('name="channel" value="Напишите в MAX"'),'Contact flow must work without exact measurements');
+if(process.env.GITHUB_ACTIONS==='true' && staticOnly) {
+ const {checkPreviewWidths}=await import('./preview-widths.mjs');
+ await checkPreviewWidths(root,base);
+}
 for(const [attribute,asset] of [
  ['data-poster','process-poster.webp'],['data-mobile-src','process-work-portrait-v1.mp4'],['data-mobile-poster','process-poster-portrait-v1.webp'],
  ['data-poster','result-poster.webp'],['data-mobile-src','process-result-portrait-v1.mp4'],['data-mobile-poster','result-poster-portrait-v1.webp']
@@ -789,13 +838,13 @@ for(const video of builtProcessVideos){assert.doesNotMatch(video,/\sposter=/,'Pr
 const processFallbacks=[...home.matchAll(/<noscript><picture><source\b[^>]*><img\b[^>]*\bclass="process-video-fallback"[^>]*><\/picture><\/noscript>/g)].map(match=>match[0]);
 assert.equal(processFallbacks.length,2,'Both process videos must retain a static preview without JavaScript');
 for(const fallback of processFallbacks){assert.match(fallback,/media="\(max-width:640px\)"/);assert.match(fallback,/srcset="[^"]+-portrait-v1\.webp"/);assert.match(fallback,/loading="lazy"/);assert.match(fallback,/\salt="[^"]+"/);}
-const builtGlazingChoice=assertGlazingChoice(home,'Built home');
-assert.equal([...builtGlazingChoice.matchAll(/sizes="\(max-width:760px\) calc\(100vw - 58px\)/g)].length,2,'Both balcony photos follow the single-column breakpoint');
-const balconyStyles=await readFile(join(root,'styles.css'),'utf8');
-for(const selector of ['.glazing-choice-card--warm .glazing-choice-body','.glazing-choice-card--warm h3','.glazing-choice-card--warm .glazing-choice-icon'])assert.ok(balconyStyles.includes(selector),'Warm balcony accents must survive CSS optimization: '+selector);
-for(const photo of builtGlazingChoice.matchAll(/<img\b[^>]*>/g))assert.ok(/\bsrcset="[^"]+"/.test(photo[0])&&/\bsizes="[^"]+"/.test(photo[0]),'Built comparison photos must use responsive sources');
-for(const page of pages.filter(page=>page!==join(root,'index.html')))assert.ok(!(await readFile(page,'utf8')).includes('id="cold-warm-balcony"'),'Published comparison belongs only on the home page: '+page);
-if(base!=='/'){assert.ok(home.includes(`href="${base}styles.css`));assert.ok(home.includes(`src="${base}app.js`));assert.ok(home.includes(`srcset="${base}assets/`));assert.ok(home.includes(`data-src="${base}assets/`));assert.ok(home.includes(`data-poster="${base}assets/video/process-poster.webp"`));assert.ok(home.includes(`data-poster="${base}assets/video/result-poster.webp"`));assert.ok(home.includes(`href="${base}osteklenie-balkonov/"`));assert.ok(home.includes(`<link rel="canonical" href="https://ulin-roman.github.io${base}"`));const css=await readFile(join(root,'styles.css'),'utf8');assert.ok(css.includes(`${base}assets/fonts/manrope-variable-cyrillic.woff2`));assert.ok(!css.includes("url('/assets/"));assert.ok(!home.includes('srcset="/assets/'));assert.ok(!home.includes('data-src="/assets/'));assert.ok(!home.includes('poster="/assets/'));}
+assert.doesNotMatch(home,/id="services"|ab-(?:services|tasks|steps|clean)\b|Что вы хотите сделать на балконе|Как мы работаем|После работ вывозим мусор/,'Removed homepage sections must stay absent');
+assert.match(home,/<details id="complex-options"><summary>Что входит в обустройство балкона под ключ[?]/,'Legacy bundled-service redirects must land on the turnkey FAQ');
+const coreSheet=home.match(/<link\b[^>]*href="([^"]*styles-[a-f0-9]{12}\.css)"/i)?.[1];
+assert.ok(coreSheet?.startsWith(base+'styles-'),'Home must link the versioned first-screen stylesheet under the site base');
+const firstScreen=await readFile(join(root,coreSheet.slice(base.length)),'utf8');
+assert.ok(firstScreen.includes('.site-header')&&firstScreen.includes('manrope-variable-cyrillic.woff2'));
+if(base!=='/'){assert.ok(firstScreen.includes(`${base}assets/fonts/manrope-variable-cyrillic.woff2`));assert.ok(home.includes(`src="${base}app.js`));assert.ok(home.includes(`srcset="${base}assets/`));assert.ok(home.includes(`data-src="${base}assets/`));assert.ok(home.includes(`data-poster="${base}assets/video/process-poster.webp"`));assert.ok(home.includes(`data-poster="${base}assets/video/result-poster.webp"`));assert.ok(home.includes(`href="${base}osteklenie-balkonov/"`));assert.ok(home.includes(`<link rel="canonical" href="https://ulin-roman.github.io${base}"`));const css=await readFile(join(root,'styles.css'),'utf8');assert.ok(css.includes(`${base}assets/fonts/manrope-variable-cyrillic.woff2`));assert.ok(!css.includes("url('/assets/"));assert.ok(!home.includes('srcset="/assets/'));assert.ok(!home.includes('data-src="/assets/'));assert.ok(!home.includes('poster="/assets/'));}
 const total=await Promise.all(files.filter(f=>f.endsWith('.webp')).map(f=>stat(f).then(s=>s.size)));
 console.log(`PASS: ${pages.length} pages, ${refs} local references, unique metadata, JSON-LD, image alt, no orphan assets, JS syntax. WebP total: ${Math.round(total.reduce((a,b)=>a+b,0)/1024)} KB.`);
 
@@ -1055,3 +1104,26 @@ if(process.env.SITE_MAIL_FORMS==='true'){
  for(const definition of newLandingDefinitions)assert.ok(options.service.includes(definition.title),'PHP must accept '+definition.title);
 }
 console.log('PASS: nine new landings, 54 unique visualized pairs, 108 responsive sources, navigation and form contexts.');
+
+const siteConfig=JSON.parse(await readFile(join(root,'site-config.json'),'utf8'));
+if (process.env.SITE_MAIL_FORMS==='true'){
+ assert.equal(siteConfig.basePath,'/');
+ assert.equal(siteConfig.metrikaId,113425011);
+ assert.equal(siteConfig.webvisor,true);
+ assert.equal(siteConfig.leadEndpoint,'/api/leads.php');
+ for (const file of ['leads.php','mail-lib.php','lead-options.json']) await stat(join(root,'api',file));
+ for (const file of pages){
+  const html=await readFile(file,'utf8');
+  assert.doesNotMatch(html,/ulin-roman[.]github[.]io|artbalkon-site2|[/]artbalkon-site[/]/i,file);
+  if(!html.includes('name="robots" content="index,follow'))continue;
+  for (const mark of ['https://cdn.callibri.ru/callibri.js','https://mc.yandex.ru/metrika/tag.js?id=113425011','id="ab-quick"','id="ab-contact-form"','id="ab-mini-form"','id="before-after"','id="gift-modal"','id="gift-title"']){
+   assert.equal(html.split(mark).length,2,file+' expected once: '+mark);
+  }
+ }
+ console.log('Verified domain, analytics and lead forms across the production build');
+}
+if (staticOnly){
+ assert.equal(siteConfig.leadEndpoint,null);
+ assert.equal(siteConfig.metrikaId,null);
+ for(const file of pages)assert.doesNotMatch(await readFile(file,'utf8'),/mc[.]yandex[.]ru|cdn[.]callibri[.]ru|artbalkon-site2/i,file);
+}

@@ -49,20 +49,15 @@ const fs=require('node:fs/promises'),path=require('node:path'),http=require('nod
  const goals=page=>page.evaluate(()=>window.goalCalls.filter(c=>c.args[1]==='reachGoal'&&c.args[2]==='form_submit'));
  async function prepare(page,index){
   const forms=page.locator('[data-lead-form]'),form=forms.nth(index);
-  if(await form.getAttribute('id')==='ab-mini-form'){
-   await page.locator('.ab-mini-launch').click();
-   for(const step of await page.locator('#ab-mini-panel [data-question]').all()){
-    await step.locator('[data-answer]').first().click();
-    await step.waitFor({state:'hidden'});
-   }
-  }else{
-   await form.evaluate(el=>{const dialog=el.closest('dialog');if(dialog&&!dialog.open)dialog.showModal();const project=el.querySelector('[name=project]');if(project&&!project.value)project.value='Тестовая работа / подарок';const trigger=el.querySelector('[name=trigger]');if(el.dataset.leadForm==='callback-popup'&&trigger&&!trigger.value)trigger.value='time-on-site';});
-  }
+  await form.evaluate(el=>{const dialog=el.closest('dialog');if(dialog&&!dialog.open)dialog.showModal();const project=el.querySelector('[name=project]');if(project&&!project.value)project.value='Тестовая работа / подарок';const trigger=el.querySelector('[name=trigger]');if(el.dataset.leadForm==='callback-popup'&&trigger&&!trigger.value)trigger.value='time-on-site';});
+  if(await form.evaluate(el=>el.hasAttribute('data-inline-estimate')))await form.locator('input[type=radio][name=detail]').first().check();
   if(await form.getAttribute('data-lead-form')==='quiz'){
-   for(const step of await form.locator('[data-step]').all()){
+   for(let n=0;n<12;n++){
     if(await form.locator('[type=submit]').isVisible())break;
-    await step.locator('label').first().click();
-    await step.waitFor({state:'hidden'});
+    const step=form.locator('[data-step]:visible');
+    for(const group of await step.locator('input[type=radio][required]').evaluateAll(nodes=>[...new Set(nodes.map(n=>n.name))]))await step.locator('input[type=radio]').filter({visible:true}).evaluateAll((nodes,name)=>{const first=nodes.find(n=>n.name===name);first.checked=true;first.dispatchEvent(new Event('change',{bubbles:true}));},group);
+    for(const field of await step.locator('input[required]:not([type=radio]):not([type=checkbox])').all())await field.fill((await field.getAttribute('name'))==='size'?'3':'Тест');
+    const next=form.locator('.quiz-next-button');if(await next.isDisabled())throw Error('Quiz cannot advance');await next.click();
    }
   }
   const name=form.locator('[name=name]');if(await name.count())await name.fill('Технический тест');await form.locator('[name=phone]').fill('+7 999 123 45 67');await form.locator('[name=consent]').check();
