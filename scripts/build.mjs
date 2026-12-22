@@ -204,8 +204,6 @@ async function page(path,body,meta={}){
   const insertBefore=html.includes(tracking)?tracking:'</head>';
   html=html.replace(insertBefore,previewTags.join('')+insertBefore);
  }
- // Never put contact details in a URL, even if a script fails to initialize.
- html=html.replace(/<form\b(?=[^>]*\bdata-lead-form=)(?![^>]*\smethod=)/g,'<form method="post"');
  pendingPages.push({file:dir+'index.html',path,html});
  if(!meta.noindex)routes.push(path);
 }
@@ -342,7 +340,10 @@ console.log('First screen CSS: '+Buffer.byteLength(core)+' bytes; sections: '+Bu
 // Legal and error pages have no separate hero, so load their styles normally.
 const lowerLink='<link rel="stylesheet" href="'+sectionPath+'">';
 const lowerAsync='<link rel="preload" as="style" href="'+sectionPath+'" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript>'+lowerLink+'</noscript>';
-for(const {file,html,path} of pendingPages){
+for(const {file,html:template,path} of pendingPages){
+ // Every document, including the custom 404, has shared callback forms.
+ // Never put contact details in a URL, even if a script fails to initialize.
+ const html=template.replace(/<form\b(?=[^>]*\bdata-lead-form=)(?![^>]*\smethod=)/g,'<form method="post"');
  // Documents and the error page use the full, ordered stylesheet.
  if(!html.includes('id="ab-quick"')){
   await writeFile(file,baseHtml(optimizeHtml(html,path)));
