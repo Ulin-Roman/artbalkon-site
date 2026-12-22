@@ -138,7 +138,7 @@ const optimizeHtml=(html,pagePath)=>html.replace(/https:\/\/[^"\s<>]+\/assets\/[
  else sizes='(max-width:640px) calc(100vw - 32px), (max-width:1100px) 50vw, 700px';
  // Keep the encoded aspect ratio before the first paint, including service heroes.
  const declaredDimensions=Number.isSafeInteger(entry.width)&&entry.width>0&&Number.isSafeInteger(entry.height)&&entry.height>0;
- const dimensionedTag=declaredDimensions&&(src.startsWith('/assets/landing-gallery-v1/')||/\bclass="[^"]*\bhero-image\b/.test(tag))
+ const dimensionedTag=declaredDimensions&&(isPortfolioThumbnail||src.startsWith('/assets/landing-gallery-v1/')||/\bclass="[^"]*\bhero-image\b/.test(tag))
   ?tag.replace(/\bwidth="\d+"/,'width="'+entry.width+'"').replace(/\bheight="\d+"/,'height="'+entry.height+'"')
   :tag;
  // Keep responsive candidates deferred too; the slider selects a cover-sized source on activation.
@@ -198,7 +198,14 @@ async function page(path,body,meta={}){
  const dir='dist'+path;
  await mkdir(dir,{recursive:true});
  let html=shell(body,{path,...meta});
- if(body.includes('id="ab-quick"'))html=html.replace('</head>',previewTags.join('')+'</head>');
+ // A slow analytics CDN must not hold up the calculator and contact handlers.
+ if(body.includes('id="ab-quick"')){
+  const tracking='<script src="https://cdn.callibri.ru/callibri.js"';
+  const insertBefore=html.includes(tracking)?tracking:'</head>';
+  html=html.replace(insertBefore,previewTags.join('')+insertBefore);
+ }
+ // Never put contact details in a URL, even if a script fails to initialize.
+ html=html.replace(/<form\b(?=[^>]*\bdata-lead-form=)(?![^>]*\smethod=)/g,'<form method="post"');
  pendingPages.push({file:dir+'index.html',path,html});
  if(!meta.noindex)routes.push(path);
 }
@@ -244,6 +251,10 @@ for(const path of ['/nashi-raboty/','/nashi-raboty/lodzhiya-v-golubom/','/nashi-
 // Apache production hosting sends permanent redirects before serving the static fallback.
 if(!staticOnly){
  const escapePattern=value=>value.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&');
+ // The crawler recorded these two malformed paths. Keep unrelated 404s intact.
+ for(const path of ['/uteplenie-balkonov/','/otdelka-balkonov/']){
+  permanentRedirects.push({path:path+'preload',target:path});
+ }
  const rules=permanentRedirects.map(({path,target})=>{
   const source=escapePattern(base+path.slice(1).replace(/\/$/,''));
   const destination=company.origin.replace(/\/$/,'')+target;

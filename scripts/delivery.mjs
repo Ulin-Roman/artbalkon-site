@@ -47,7 +47,8 @@ export function makePreviews(encoder){
     const key=source+'@'+width;
     if(cache.has(key))return cache.get(key);
     const input='dist'+source,output='dist'+dir+'/next.webp';
-    const quality=width<=200?'76':'82';
+    // Keep full-size gallery assets intact. Compress only the intermediate covers.
+    const quality=width<=200?'76':(width===448||width===688)?'77':'82';
     const args=encoder==='cwebp'
       ?['-quiet','-q',quality,'-m','3','-resize',String(width),'0',input,'-o',output]
       :[input,'-auto-orient','-strip','-resize',width+'x','-quality',quality,output];
@@ -66,7 +67,8 @@ export function makePreviews(encoder){
     const owner=/^\/assets\/owner-projects\/(?:tg|pro|drive|ya)-.+\.(?:jpg|webp)$/.test(src);
     const consultant=src==='/assets/callback-consultant-v9-320.webp';
     const scene=tag.includes('data-calc-fallback');
-    if(!owner&&!album&&!consultant&&!scene)return tag;
+    const gift=src==='/assets/promo-gift-gold.webp';
+    if(!owner&&!album&&!consultant&&!scene&&!gift)return tag;
     const set=new Map();
     const original=tag.match(/\ssrcset="([^"]+)"/)?.[1]||'';
     for(const item of original.split(',')){
@@ -82,7 +84,11 @@ export function makePreviews(encoder){
       set.set(width,src);
       sizes='(max-width:767px) 92vw, (max-width:1513px) 46vw, 652px';
     }
-    if(consultant){
+    if(gift){
+      sizes='(max-width:640px) 76px, 98px';
+      set.set(144,variant(src,144));
+      set.set(256,src);
+    }else if(consultant){
       sizes='48px';
       set.set(112,variant(src,112));
       set.set(320,src);

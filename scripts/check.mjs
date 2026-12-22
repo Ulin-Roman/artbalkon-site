@@ -471,6 +471,7 @@ for(const file of pages){
  for(const [form] of leadForms){
   const consents=form.match(/<input\b(?=[^>]*\bname="consent")[^>]*>/g)||[];
   const label=file+' '+form.match(/data-lead-form="([^"]+)"/)?.[1];
+  assert.match(form,/^<form\b[^>]*\smethod="post"/i,label+': never expose contact details in a query string');
   assert.equal(consents.length,1,label+': one consent control per lead form');
   assert.match(consents[0],/\btype="checkbox"/,label+': consent checkbox');
   assert.match(consents[0],/\srequired(?:\s|=|>)/,label+': consent required');
@@ -1116,6 +1117,10 @@ if (process.env.SITE_MAIL_FORMS==='true'){
   const html=await readFile(file,'utf8');
   assert.doesNotMatch(html,/ulin-roman[.]github[.]io|artbalkon-site2|[/]artbalkon-site[/]/i,file);
   if(!html.includes('name="robots" content="index,follow'))continue;
+  const interactions=html.indexOf('src="/preview-form-');
+  assert.ok(interactions>0&&interactions<html.indexOf('https://cdn.callibri.ru/callibri.js'),file+': lead handlers must not wait on tracking');
+  assert.doesNotMatch(html,/<[^>]+(?:\bdata-hero-slider\b|class="[^"]*\blanding-hero\b)/,file+': retired hero requires a separate implementation');
+  assert.doesNotMatch(html,/\s(?:href|src)="(?:\.\/)?preload"/i,file+': invalid preload link');
   for (const mark of ['https://cdn.callibri.ru/callibri.js','https://mc.yandex.ru/metrika/tag.js?id=113425011','id="ab-quick"','id="ab-contact-form"','id="ab-mini-form"','id="before-after"','id="gift-modal"','id="gift-title"']){
    assert.equal(html.split(mark).length,2,file+' expected once: '+mark);
   }

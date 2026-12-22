@@ -148,6 +148,16 @@ function verify(servicePaths){
        test(box?.required&&box.defaultChecked&&box.checked,lead.dataset.leadForm+' consent checked by default');
      }
      const mini=find('#ab-mini-form');
+     if(frame===frames[0]){
+       const number=mini.elements.namedItem('phone'),send=mini.querySelector('[type=submit]');
+       const saved=number.value;
+       number.value='+7 (900) 000-00-01';
+       mini.dispatchEvent(new w.Event('ab:sync-submit'));
+       test(!send.disabled,'mini calculator shares lead validation');
+       number.value=saved;
+       mini.dispatchEvent(new w.Event('ab:sync-submit'));
+       test(send.disabled,'empty mini calculator stays disabled');
+     }
      const quick=[...d.querySelectorAll('#ab-options fieldset')];
      const steps=[...d.querySelectorAll('#ab-mini-panel [data-question]')];
      const questions=[...quick,...steps].map(el=>el.innerHTML).join('|');
