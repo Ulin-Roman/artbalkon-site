@@ -750,6 +750,8 @@ h1,h2,h3,h4,
 .application-form{align-self:center;padding:52px 42px 40px}
 .application-form .field-row{grid-template-columns:1fr}
 .application-form .button{width:100%;margin-top:18px}
+#callback-modal .form-error:empty{display:none}
+#callback-modal .button+.consent{margin-top:16px}
 .application-close{position:absolute;z-index:3;top:15px;right:15px;width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(0,119,126,.18);border-radius:50%;background:#fff;color:var(--teal-dark);font-size:26px;line-height:1;box-shadow:0 5px 18px rgba(0,45,47,.1);cursor:pointer}
 .application-close:hover{background:var(--teal-soft)}
 @media(max-width:640px){
@@ -3968,7 +3970,7 @@ main > .social-subscribe,
 .finish-calc-dimensions input,.finish-calc-dimensions select{display:block;width:100%;min-width:0;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:10px 8px;background:#fff;color:var(--ink);height:46px}
 .finish-calc-dimensions input:invalid{border-color:var(--red)}
 .finish-calc-validation{font-size:13px;color:var(--red);min-height:22px;margin:4px 0 10px}
-.finish-calc-group{position:relative;margin:0;padding:44px 12px 16px;border:1px solid var(--line);border-radius:12px;min-width:0;background:#fff}
+.finish-calc-group{position:relative;display:flex;flex-direction:column;margin:0;padding:44px 12px 12px;border:1px solid var(--line);border-radius:12px;min-width:0;background:#fff}
 .finish-calc-group legend{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
 .finish-calc-group-head{position:absolute;top:14px;left:12px;right:44px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.025em;line-height:1.2}
 .finish-calc-switch{position:absolute;right:12px;top:13px;display:flex;cursor:pointer}
@@ -3978,11 +3980,10 @@ main > .social-subscribe,
 .finish-calc-switch input:checked+span{background:var(--red)}
 .finish-calc-switch input:checked+span:after{transform:translateX(12px)}
 .finish-calc-switch input:focus-visible+span{outline:3px solid #386eac;outline-offset:4px}
-.finish-calc-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+/* Fill each row so the last option ends 12px above the panel border. */
+.finish-calc-options{display:grid;flex:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .finish-calc-group[data-calc-group=insulation] .finish-calc-options{grid-template-columns:minmax(0,1fr)}
 /* Keep neighboring glazing and insulation choices equally tall and centered. */
-.finish-calc-group:is([data-calc-group=glazing],[data-calc-group=insulation]){display:flex;flex-direction:column}
-.finish-calc-group:is([data-calc-group=glazing],[data-calc-group=insulation]) .finish-calc-options{flex:1}
 .finish-calc-group:is([data-calc-group=glazing],[data-calc-group=insulation]) .finish-calc-option{justify-content:center}
 .finish-calc-group[data-calc-group=walls] .finish-calc-options,.finish-calc-group[data-calc-group=ceiling] .finish-calc-options,.finish-calc-group[data-calc-group=floor] .finish-calc-options{grid-template-columns:repeat(4,minmax(0,1fr))}
 .finish-calc-option{position:relative;min-width:0;padding:7px 3px;border:1px solid transparent;border-radius:9px;text-align:center;font-size:11px;line-height:1.3;cursor:pointer;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;gap:7px}
@@ -4023,7 +4024,7 @@ main > .social-subscribe,
 .finish-calc-swatch[data-swatch=linoleum]{background-position:0 100%}
 .finish-calc-summary{font-size:13px;white-space:pre-line;line-height:1.6;margin-top:18px;overflow-wrap:anywhere}
 @media(max-width:1100px){.finish-calc-layout{grid-template-columns:minmax(0,1fr) 260px;gap:20px}.finish-calc-groups{grid-template-columns:repeat(2,minmax(0,1fr))}.finish-calc-group[data-calc-group=walls],.finish-calc-group[data-calc-group=ceiling],.finish-calc-group[data-calc-group=floor]{grid-column:span 2}.finish-calc-result{padding:20px 0}.finish-calc-topline{grid-template-columns:minmax(0,1fr);gap:18px}.finish-calc-dimensions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.finish-calc-preview{align-self:start;position:sticky;top:110px}}
-@media(max-width:700px){.finish-calc-layout{grid-template-columns:minmax(0,1fr)}.finish-calc-preview{position:static;grid-row:1;align-self:auto;padding:0}.finish-calc-scene{height:auto;width:100%;margin:0 auto}.finish-calc-dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}.finish-calc-groups{gap:10px}.finish-calc-group{padding-inline:8px}.finish-calc-group-head{left:9px;font-size:10px}.finish-calc-swatch{width:40px;height:40px}.finish-calc-option{font-size:10px;padding:6px 2px}.finish-calc-intro{font-size:14px}.finish-calc-result .button{font-size:14px}}
+@media(max-width:700px){.finish-calc-layout{grid-template-columns:minmax(0,1fr)}.finish-calc-preview{position:static;grid-row:1;align-self:auto;padding:0}.finish-calc-scene{height:auto;width:100%;margin:0 auto}.finish-calc-dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}.finish-calc-groups{gap:10px}.finish-calc-group-head{left:9px;font-size:10px}.finish-calc-swatch{width:40px;height:40px}.finish-calc-option{font-size:10px;padding:6px 2px}.finish-calc-intro{font-size:14px}.finish-calc-result .button{font-size:14px}}
 .finish-calc-switch span{pointer-events:none}.finish-calc-switch input,.finish-calc-option input{z-index:1}
 
 /* Phone indicator follows Moscow time, with a steady gray night state. */
@@ -4109,7 +4110,7 @@ main > .social-subscribe,
  .finish-calc-validation{grid-area:warning;margin:0;min-height:0;font-size:12px;line-height:1.3}
  .finish-calc-validation:empty{display:none}
  .finish-calc-layout:has(.finish-calc-validation:not(:empty)){grid-template-areas:"top top top top" "warning warning warning warning" "walls ceiling preview preview" "floor floor floor floor" "exterior exterior lighting lighting" "glazing glazing insulation insulation" "result result result result"}
- .finish-calc-group{grid-column:auto;padding:28px 4px 4px;border-radius:8px}
+ .finish-calc-group{grid-column:auto;padding-top:28px;border-radius:8px}
  .finish-calc-group[data-calc-group=walls]{grid-area:walls}
  .finish-calc-group[data-calc-group=ceiling]{grid-area:ceiling}
  .finish-calc-group[data-calc-group=floor]{grid-area:floor}
@@ -4117,10 +4118,10 @@ main > .social-subscribe,
  .finish-calc-group[data-calc-group=lighting]{grid-area:lighting}
  .finish-calc-group[data-calc-group=glazing]{grid-area:glazing}
  .finish-calc-group[data-calc-group=insulation]{grid-area:insulation}
- .finish-calc-group-head{top:7px;left:5px;right:29px;font-size:9px;line-height:1.15;letter-spacing:0}
+ .finish-calc-group-head{top:7px;left:12px;right:38px;font-size:9px;line-height:1.15;letter-spacing:0}
  .finish-calc-heading-long{display:none}
  .finish-calc-heading-short{display:inline}
- .finish-calc-switch{right:4px;top:4px;min-width:24px;min-height:24px;align-items:center;justify-content:center}
+ .finish-calc-switch{right:11px;top:4px;min-width:24px;min-height:24px;align-items:center;justify-content:center}
  .finish-calc-switch input{width:24px;height:24px}
  .finish-calc-switch span{width:22px;height:14px}
  .finish-calc-switch span:after{width:10px;height:10px}
@@ -4147,7 +4148,6 @@ main > .social-subscribe,
  .finishing-calculator{width:calc(100% - 16px)}
  .finish-calc-preview .finish-calc-scene{width:calc(100% + 12px)}
  .finishing-calculator h2{font-size:20px}
- .finish-calc-group-head{font-size:8.5px;left:4px;right:28px}
  .finish-calc-option{font-size:10px}
  .finish-calc-swatch,.finish-calc-swatch:is([data-swatch=cold],[data-swatch=warm],[data-swatch=yes],[data-swatch=no],[data-swatch=spots],[data-swatch=pendant]){width:24px;height:24px}
 }
@@ -4822,7 +4822,6 @@ main .landing-hero .landing-copy-main>p.hero-description.explanatory-subtitle{fo
 #finishing-calc-modal .finish-calc-breakdown{font-size:14px;line-height:1.55}
 #finishing-calc-modal .finish-calc-note{font-size:13px;line-height:1.6}
 @media(min-width:701px){
- .finish-calc-group{padding-inline:4px}
  .finish-calc-options{gap:2px}
  .finish-calc-option{padding-inline:0}
 }
@@ -4888,16 +4887,31 @@ main .landing-hero .landing-copy-main>p.hero-description.explanatory-subtitle{fo
 @media(max-width:350px){
  .landing-hero .hero-cta-stack>.button{padding-inline:12px;gap:8px}
 }
-@media(max-width:430px){
- .finish-calc-group:is([data-calc-group=walls],[data-calc-group=ceiling]){padding-top:40px}
- .finish-calc-group-head{left:4px;right:29px;white-space:nowrap}
+/* Allow the two finish columns a little more room on narrow phones.
+   The dimensions and paired groups below still split exactly in half. */
+@media(max-width:440px){
+ .finish-calc-layout{
+  grid-template-columns:repeat(10,minmax(0,1fr));
+  --calc-top:"top top top top top top top top top top";
+  --calc-rows:"walls walls walls ceiling ceiling ceiling preview preview preview preview"
+   "floor floor floor floor floor floor floor floor floor floor"
+   "exterior exterior exterior exterior exterior lighting lighting lighting lighting lighting"
+   "glazing glazing glazing glazing glazing insulation insulation insulation insulation insulation"
+   "result result result result result result result result result result";
+  grid-template-areas:var(--calc-top) var(--calc-rows)
+ }
+ .finish-calc-layout:has(.finish-calc-validation:not(:empty)){
+  grid-template-areas:var(--calc-top) "warning warning warning warning warning warning warning warning warning warning" var(--calc-rows)
+ }
+ .finish-calc-option{padding-inline:0}
 }
 @media(max-width:374px){
- .finish-calc-group-head{left:3px;font-size:10px}
+ .finish-calc-group-head{font-size:10px}
+ .finish-calc-group:is([data-calc-group=walls],[data-calc-group=ceiling]) .finish-calc-group-head{left:7px;right:32px}
+ .finish-calc-group:is([data-calc-group=walls],[data-calc-group=ceiling]) .finish-calc-switch{right:5px}
 }
-@media(max-width:350px){
- .finish-calc-group-head{left:2px;right:25px}
- .finish-calc-group:is([data-calc-group=walls],[data-calc-group=ceiling]) .finish-calc-switch{right:0}
+@media(max-width:338px){
+ .finish-calc-option>span:last-of-type{letter-spacing:-.04em}
 }
 
 /* Keep the insulation installer visible above the mobile service copy. */
