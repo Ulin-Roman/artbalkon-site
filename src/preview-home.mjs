@@ -217,18 +217,19 @@ export function miniQuestions(uiIcon){
 }
 
 function miniEstimate(consent,uiIcon){
- const avatar=`<span class="ab-mini-avatar"><img src="/assets/callback-consultant-v9-320.webp" loading="lazy" decoding="async" width="320" height="400" alt="Светлана" aria-hidden="true"></span>`;
+ const name='Светлана Зыкова';
+ const avatar=`<span class="ab-mini-avatar"><img src="/assets/callback-consultant-v9-320.webp" loading="lazy" decoding="async" width="320" height="400" alt="${name}" aria-hidden="true"></span>`;
  const {questions,channels}=miniQuestions(uiIcon);
  return `<aside class="ab-mini" aria-label="Быстрый расчёт" hidden>
   <button type="button" class="ab-mini-launch" aria-haspopup="dialog" aria-controls="ab-mini-panel" aria-expanded="false">
    ${avatar}
-   <span><strong>Светлана</strong><small>У вас балкон или лоджия?</small></span>
+   <span><strong>${name}</strong><small>У вас балкон или лоджия?</small></span>
    <svg viewBox="0 0 20 20" width="20" height="20" fill="none" aria-hidden="true"><path d="m8 5 5 5-5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <dialog id="ab-mini-panel" aria-labelledby="ab-mini-title">
    <div class="ab-mini-head">
     ${avatar}
-    <div><strong id="ab-mini-title">Светлана</strong><small>Узнайте стоимость за 1 минуту</small></div>
+    <div><strong id="ab-mini-title">${name}</strong><small>Узнайте стоимость за 1 минуту</small></div>
     <button class="ab-mini-close" type="button" aria-label="Свернуть расчёт"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M5 5l10 10M5 15 15 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
    </div>
    <div class="ab-mini-body">
