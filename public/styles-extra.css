@@ -4911,11 +4911,16 @@ main .landing-hero .landing-copy-main>p.hero-description.explanatory-subtitle{fo
  .finish-calc-group:is([data-calc-group=walls],[data-calc-group=ceiling]) .finish-calc-group-head{left:7px;right:32px}
  .finish-calc-group:is([data-calc-group=walls],[data-calc-group=ceiling]) .finish-calc-switch{right:5px}
 }
+/* Let the longer captions borrow a few pixels from their shorter neighbours. */
+@media(max-width:375px),(min-width:1101px) and (max-width:1280px){
+ .finish-calc-group[data-calc-group=lighting] .finish-calc-options{grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr)}
+ .finish-calc-group[data-calc-group=floor] .finish-calc-options{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.08fr) minmax(0,.92fr)}
+}
 /* Fit names to the space left inside the option, including between breakpoints. */
 .finish-calc-option{container-type:inline-size}
 @container (max-width:84px){
- .finish-calc-option>span:last-of-type{font-size:clamp(10.5px,17.35cqi,1em);letter-spacing:-.02em}
- .finish-calc-group:is([data-calc-group=lighting],[data-calc-group=exterior],[data-calc-group=glazing]) .finish-calc-option>span:last-of-type{font-size:clamp(10.5px,18.75cqi,1em)}
+ .finish-calc-option>span:last-of-type{font-size:clamp(10px,17cqi,1em);letter-spacing:-.02em}
+ .finish-calc-group:is([data-calc-group=lighting],[data-calc-group=exterior],[data-calc-group=glazing]) .finish-calc-option>span:last-of-type{font-size:clamp(10px,18cqi,1em)}
 }
 @container (max-width:63px){
  .finish-calc-option>span:last-of-type{letter-spacing:-.04em}
