@@ -636,11 +636,17 @@ function verify(servicePaths){
     // Exercise every stylesheet at every breakpoint, reusing the loaded documents.
     const screens=[...new Set(frames.map(f=>Number(f.width))),844,1920];
     const pages=[frames[0],...frames.filter(f=>f.hasAttribute('data-service')||f.hasAttribute('data-legal'))];
+    let panelChecks=0,callbackChecks=0;
     const reviewPages=pages.filter(frame=>!frame.hasAttribute('data-legal'));
     if(servicePaths.length!==19||new Set(reviewPages.map(frame=>frame.contentWindow.location.pathname)).size!==20)
       throw Error('Expected the homepage and 19 services with reviews');
     for(const frame of pages){
       const doc=frame.contentDocument.documentElement;
+      const callback=doc.querySelector('#callback-modal');
+      const terms=callback?.querySelector('button[type="submit"] + label.consent');
+      if(!terms?.nextElementSibling?.matches('.contact-note')||!terms.querySelector('input[name=consent]:required:checked')||
+         !terms.querySelector('a[href$="/privacy/"]')||!terms.querySelector('a[href$="/consent/"]'))
+        throw Error(frame.contentWindow.location.pathname+' callback consent must follow the submit button and precede the note');
       for(const px of screens){
         frame.width=String(px);
         frame.height=px===844?'390':'850';
@@ -649,6 +655,15 @@ function verify(servicePaths){
           throw Error(frame.contentWindow.location.pathname+' '+px+'px: viewport '+frame.contentWindow.innerWidth+', overflow '+(doc.scrollWidth-doc.clientWidth));
         }
         if(frame===frames[0]){
+          callback.showModal();
+          const button=terms.previousElementSibling.getBoundingClientRect();
+          const policy=terms.getBoundingClientRect();
+          const note=terms.nextElementSibling.getBoundingClientRect();
+          if(!policy.width||button.bottom>policy.top+1||policy.bottom>note.top+1||
+             callback.scrollWidth>callback.clientWidth+1||terms.scrollWidth>terms.clientWidth+1)
+            throw Error('Callback layout at '+px+'px');
+          callback.close();
+          callbackChecks++;
           const buttons=Array.from(doc.querySelectorAll('.ab-work-filters button'));
           for(const btn of buttons){
             if(btn.offsetHeight<44||btn.scrollWidth>btn.clientWidth+1)throw Error('Filter button at '+px+'px: '+btn.textContent);
@@ -668,6 +683,21 @@ function verify(servicePaths){
           if(mini&&mini.textContent.trim()!=='Рассчитать стоимость')throw Error('Mini quiz subtitle');
           const top=doc.querySelector('.finish-calc-topline');
           if(top){
+            const groups=doc.querySelectorAll('.finish-calc-group');
+            if(groups.length!==7)throw Error('Missing calculator panel');
+            for(const group of groups){
+              const style=frame.contentWindow.getComputedStyle(group);
+              const outer=group.getBoundingClientRect();
+              const tiles=Array.from(group.querySelectorAll('.finish-calc-option'),el=>el.getBoundingClientRect());
+              const gaps=[
+                Math.min(...tiles.map(r=>r.left))-outer.left-parseFloat(style.borderLeftWidth),
+                outer.right-Math.max(...tiles.map(r=>r.right))-parseFloat(style.borderRightWidth),
+                outer.bottom-Math.max(...tiles.map(r=>r.bottom))-parseFloat(style.borderBottomWidth)
+              ];
+              if(gaps.some(gap=>Math.abs(gap-12)>.6)||group.scrollWidth>group.clientWidth+1)
+                throw Error(frame.contentWindow.location.pathname+' '+px+'px '+group.dataset.calcGroup+' expected 12px left/right/bottom, got '+gaps);
+              panelChecks++;
+            }
             for(const [field,group] of [['.finish-calc-gift',px<=700?'floor':'walls'],['[name=length]','exterior'],['[name=width]','lighting']]){
               const a=top.querySelector(field).getBoundingClientRect();
               const b=doc.querySelector('[data-calc-group="'+group+'"]').getBoundingClientRect();
@@ -679,6 +709,7 @@ function verify(servicePaths){
       }
     }
     log.textContent+=' Left-aligned headings and descriptions, full reviews and brand logos on '+reviewPages.length+' pages at every width.';
+    log.textContent+=' Verified 12px left/right/bottom in '+panelChecks+' panels and callback consent at '+callbackChecks+' widths.';
     log.textContent+=' Checked '+pages.length+' pages at '+screens.length+' widths ('+screens.join(', ')+').';
     log.setAttribute('data-result','success');
    }catch(error){log.textContent+=' ERROR '+error.message;}
