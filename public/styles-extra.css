@@ -3971,7 +3971,8 @@ main > .social-subscribe,
 .finish-calc-dimensions input:invalid{border-color:var(--red)}
 .finish-calc-validation{font-size:13px;color:var(--red);min-height:22px;margin:4px 0 10px}
 .finish-calc-group{position:relative;display:flex;flex-direction:column;margin:0;padding:44px 12px 12px;border:1px solid var(--line);border-radius:12px;min-width:0;background:#fff}
-.finish-calc-group legend{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+/* The full legend names the fieldset for screen readers. Its visible title is separate. */
+.finish-calc-group legend{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;white-space:nowrap;overflow:hidden;clip-path:inset(50%)}
 .finish-calc-group-head{position:absolute;top:14px;left:12px;right:44px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.025em;line-height:1.2}
 .finish-calc-switch{position:absolute;right:12px;top:13px;display:flex;cursor:pointer}
 .finish-calc-switch input{position:absolute;opacity:0;width:30px;height:20px;margin:0}
