@@ -634,7 +634,7 @@ function verify(servicePaths){
     if(servicePortfolios!==servicePaths.length)throw Error('Expected a portfolio on each service page, got '+servicePortfolios);
     log.textContent+=' '+servicePaths.length+' services, '+servicePortfolios+' service portfolios, shared calculator and six quiz questions, portfolio tabs, gallery, project quotes, gift placement, both badges, modal validation, phone, Telegram, MAX, WhatsApp and SMS checked at every width.';
     // Exercise every stylesheet at every breakpoint, reusing the loaded documents.
-    const screens=[...new Set(frames.map(f=>Number(f.width))),844,1920];
+    const screens=[...new Set(frames.map(f=>Number(f.width))),844,1101,1363,1920];
     const pages=[frames[0],...frames.filter(f=>f.hasAttribute('data-service')||f.hasAttribute('data-legal'))];
     let panelChecks=0,callbackChecks=0;
     const reviewPages=pages.filter(frame=>!frame.hasAttribute('data-legal'));
@@ -696,6 +696,13 @@ function verify(servicePaths){
               ];
               if(gaps.some(gap=>Math.abs(gap-12)>.6)||group.scrollWidth>group.clientWidth+1)
                 throw Error(frame.contentWindow.location.pathname+' '+px+'px '+group.dataset.calcGroup+' expected 12px left/right/bottom, got '+gaps);
+              if(frame===frames[0]){
+                for(const name of group.querySelectorAll('.finish-calc-option>span:last-of-type')){
+                  const line=parseFloat(frame.contentWindow.getComputedStyle(name).lineHeight);
+                  if(!/[ -]/.test(name.textContent)&&name.getBoundingClientRect().height>line+1)
+                    throw Error('Split calculator word at '+px+'px: '+name.textContent);
+                }
+              }
               panelChecks++;
             }
             for(const [field,group] of [['.finish-calc-gift',px<=700?'floor':'walls'],['[name=length]','exterior'],['[name=width]','lighting']]){
