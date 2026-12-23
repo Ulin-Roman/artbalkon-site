@@ -4911,7 +4911,13 @@ main .landing-hero .landing-copy-main>p.hero-description.explanatory-subtitle{fo
  .finish-calc-group:is([data-calc-group=walls],[data-calc-group=ceiling]) .finish-calc-group-head{left:7px;right:32px}
  .finish-calc-group:is([data-calc-group=walls],[data-calc-group=ceiling]) .finish-calc-switch{right:5px}
 }
-@media(max-width:338px){
+/* Fit names to the space left inside the option, including between breakpoints. */
+.finish-calc-option{container-type:inline-size}
+@container (max-width:84px){
+ .finish-calc-option>span:last-of-type{font-size:clamp(10.5px,17.35cqi,1em);letter-spacing:-.02em}
+ .finish-calc-group:is([data-calc-group=lighting],[data-calc-group=exterior],[data-calc-group=glazing]) .finish-calc-option>span:last-of-type{font-size:clamp(10.5px,18.75cqi,1em)}
+}
+@container (max-width:63px){
  .finish-calc-option>span:last-of-type{letter-spacing:-.04em}
 }
 
