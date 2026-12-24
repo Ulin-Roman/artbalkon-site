@@ -6,10 +6,46 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {validateLead,saveLead} from './leads.mjs';
+import {mountNameField} from '../src/name-field.mjs';
 import {contactFields,quiz,quizModal,shellWithQuiz,inlineEstimate,servicePageWithSeo,previewHome,home as renderHome} from '../src/components.mjs';
 import {services,projects} from '../src/content.mjs';
 const valid=()=>({requestId:randomUUID(),name:'Тест формы',phone:'+7 (999) 000-00-00',consent:true,form:'quiz',service:'Холодное остекление балкона',object:'Балкон',timing:'Пока интересуюсь',gift:'Тёплый пол',attribution:{utm_source:'test'}});
 test('validates phone, consent, all quiz answers and filters attribution',()=>{const input=valid();input.attribution.secret='must not persist';const lead=validateLead(input);assert.equal(lead.phone,'+79990000000');assert.equal(lead.attribution.secret,undefined);for(const bad of [{consent:false},{phone:'123'},{phone:'+7 (888) 888-88-88'},{phone:'+7 (999) 999-99-99'},{service:'xxx'},{size:' '},{name:' '},{requestId:'../../file'}])assert.throws(()=>validateLead({...input,...bad}));});
+test('lead validation rejects nine matching digits anywhere after the country code',()=>{
+ for(const phone of ['+7 (999) 999-99-98','8 (999) 989-99-99','9000000000','+7 (777) 777-77-77']){
+  assert.throws(()=>validateLead({...valid(),phone}),/номер телефона/);
+ }
+ for(const phone of ['+7 (999) 999-99-88','8 (999) 999-99-87','7777777799']){
+  assert.equal(validateLead({...valid(),phone}).phone,'+7'+phone.replace(/\D/g,'').slice(-10));
+ }
+});
+test('all lead types reject numbers in names, including optional names',()=>{
+ for(const form of ['callback','contact','transformation','quiz','callback-popup']){
+  const input={...valid(),form,project:'Балкон'};
+  for(const name of ['9'.repeat(42),'Анна2','２', 'Али٣','---'])assert.throws(()=>validateLead({...input,name}),/имя/);
+  for(const name of ['Анна-Мария','Пётр Иванов','O’Connor','Jose\u0301'])assert.equal(validateLead({...input,name}).name,name);
+ }
+});
+test('name field handles typing, paste, autofill and IME without moving the caret to the end',()=>{
+ const input=Object.assign(new EventTarget(),{value:'',selectionStart:0,selectionEnd:0,setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;}});
+ mountNameField(input);
+ const digit=Object.assign(new Event('beforeinput',{cancelable:true}),{data:'9'});
+ input.dispatchEvent(digit);
+ assert.ok(digit.defaultPrevented);
+ input.value='Ан33на-Мария';
+ input.selectionStart=input.selectionEnd=4;
+ input.dispatchEvent(new Event('input'));
+ assert.equal(input.value,'Анна-Мария');
+ assert.deepEqual([input.selectionStart,input.selectionEnd],[2,2]);
+ input.value='+7 (999) 999-99-99';
+ input.dispatchEvent(new Event('change'));
+ assert.equal(input.value,'');
+ input.value='Иван９';
+ input.dispatchEvent(Object.assign(new Event('input'),{isComposing:true}));
+ assert.equal(input.value,'Иван９');
+ input.dispatchEvent(new Event('compositionend'));
+ assert.equal(input.value,'Иван');
+});
 test('phone fields show the full mask before JavaScript and accept ten following digits',()=>{const markup=contactFields('phone-consent');assert.match(markup,/name="phone"[^>]*maxlength="18"[^>]*value="\+7 \(___\) ___-__-__"/);assert.match(markup,/inputmode="numeric"/);});
 test('all own home and service forms include a visible phone mask, including the automatic popup',()=>{
  for(const html of [shellWithQuiz(renderHome(),{path:'/'}),...services.map(service=>shellWithQuiz(servicePageWithSeo(service),{path:'/'+service.slug+'/'}))]){

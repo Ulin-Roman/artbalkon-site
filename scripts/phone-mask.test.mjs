@@ -41,6 +41,18 @@ test('only a complete, non-repeated national number passes validation',()=>{
  for(const value of [full,'89991234567','9991234567'])assert.equal(phoneIsValid(value),true,value);
 });
 
+test('nine occurrences anywhere block the number, eight allow it regardless of prefix',()=>{
+ for(const prefix of ['+7','8','']){
+  for(let i=0;i<10;i++){
+   const digits=Array(10).fill('7');
+   digits[i]='9';
+   assert.equal(phoneIsValid(prefix+digits.join('')),false);
+   digits[(i+1)%10]='9';
+   assert.equal(phoneIsValid(prefix+digits.join('')),true);
+  }
+ }
+});
+
 test('typing ten digits advances the caret through punctuation',()=>{
  let value=PHONE_MASK,caret=4;
  for(const [index,digit] of [...'9991234567'].entries()){

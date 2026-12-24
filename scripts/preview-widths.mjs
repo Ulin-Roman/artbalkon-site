@@ -151,9 +151,12 @@ function verify(servicePaths){
      if(frame===frames[0]){
        const number=mini.elements.namedItem('phone'),send=mini.querySelector('[type=submit]');
        const saved=number.value;
+       number.value='+7 (999) 999-99-98';
+       mini.dispatchEvent(new w.Event('ab:sync-submit'));
+       test(send.disabled&&mini.querySelector('.ab-phone-warning'),'mini quiz blocks nine identical digits');
        number.value='+7 (900) 000-00-01';
        mini.dispatchEvent(new w.Event('ab:sync-submit'));
-       test(!send.disabled,'mini calculator shares lead validation');
+       test(!send.disabled&&!mini.querySelector('.ab-phone-warning'),'mini quiz accepts two changed digits and clears warning');
        number.value=saved;
        mini.dispatchEvent(new w.Event('ab:sync-submit'));
        test(send.disabled,'empty mini calculator stays disabled');
@@ -404,8 +407,16 @@ function verify(servicePaths){
      const consent=form.elements.namedItem('consent');
      fill('phone','+7 (900) 000-00-01');
      test(submit.disabled,'require name');
+     fill('name','9999999999');
+     test(!form.elements.namedItem('name').value&&submit.disabled,'reject digits in the name even with a valid phone');
+     fill('name','Анна2-Мария');
+     test(form.elements.namedItem('name').value==='Анна-Мария'&&!submit.disabled,'keep letters and hyphens in pasted names');
      fill('name','Тест');
      test(!submit.disabled,'allow complete request');
+     fill('phone','+7 (999) 989-99-99');
+     test(submit.disabled&&form.querySelector('.ab-phone-warning'),'block a single digit changed in the middle');
+     fill('phone','+7 (999) 999-99-88');
+     test(!submit.disabled&&!form.querySelector('.ab-phone-warning'),'allow two differences from the most common digit');
      fill('phone','+7 (900)');
      test(submit.disabled,'require full number');
      consent.click();

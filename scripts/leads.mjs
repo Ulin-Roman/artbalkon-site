@@ -1,4 +1,6 @@
 import {newLandingDefinitions} from '../src/landing-pages.mjs';
+import {nameIsValid} from '../src/name-field.mjs';
+import {phoneIsValid} from '../public/phone-mask.mjs';
 import {mkdir,readFile,writeFile,rename} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -26,10 +28,11 @@ export function validateLead(input){
  const popup=input.form==='callback-popup';
  const phoneOnly=popup||(input.form==='callback'&&input.variant==='mini-estimate'&&typeof input.calculation==='string');
  const name=phoneOnly&&input.name===undefined?'':input.name;
- if(typeof name!=='string'||(!phoneOnly&&!name.trim())||name.length>70)throw Error('Укажите имя.');
+ if(typeof name!=='string'||name.length>70||(!phoneOnly&&!name.trim()))throw Error('Укажите имя.');
+ if(name.trim()&&!nameIsValid(name))throw Error('Укажите имя без цифр.');
  if(typeof input.phone!=='string'||input.phone.length>30)throw Error('Проверьте номер телефона.');
  let phone=input.phone.replace(/\D/g,'');if(phone.length===10)phone='7'+phone;
- if(!/^[78]\d{10}$/.test(phone)||/^(\d)\1{9}$/.test(phone.slice(1)))throw Error('Проверьте номер телефона.');phone='+7'+phone.slice(1);
+ if(!/^[78]\d{10}$/.test(phone)||!phoneIsValid(phone))throw Error('Проверьте номер телефона.');phone='+7'+phone.slice(1);
  if(typeof input.requestId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.requestId))throw Error('Обновите страницу и попробуйте ещё раз.');
  const lead={requestId:input.requestId,name:name.trim(),phone,form:input.form,consent:true,consentVersion:'2026-09-16',page:typeof input.page==='string'?input.page.slice(0,500):'/',attribution:{}};
  if(phoneOnly&&!lead.name)delete lead.name;

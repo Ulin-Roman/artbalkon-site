@@ -8,12 +8,28 @@ $dir = sys_get_temp_dir().'/artbalkon-mail-test-'.bin2hex(random_bytes(8)); mkdi
 $calls = [];
 $sender = function($to,$subject,$body,$headers) use (&$calls) { $calls[]=[$to,$subject,base64_decode($body),$headers]; return true; };
 try {
+    foreach (['+7 (999) 999-99-98','8 (999) 989-99-99','9000000000','+7 (777) 777-77-77'] as $phone) {
+        $invalid=$base; $invalid['phone']=$phone;
+        fails(fn()=>normalize_mail_lead($invalid,$options),InvalidArgumentException::class);
+    }
+    foreach (['+7 (999) 999-99-88','8 (999) 999-99-87','7777777799'] as $phone) {
+        $valid=$base; $valid['phone']=$phone;
+        check(normalize_mail_lead($valid,$options)['phone']==='+7'.substr(preg_replace('/\D/','',$phone),-10),'Eight repeated digits must pass');
+    }
     foreach (['callback','contact','quiz','project','gift'] as $index=>$kind) {
         $input = $base; $input['requestId'] = sprintf('12345678-1234-1234-1234-%012d',$index+1);
         $input['form'] = in_array($kind,['project','gift']) ? 'transformation' : $kind;
         if ($input['form'] === 'quiz') $input += ['service'=>'Остекление','object'=>'Балкон','timing'=>'Пока выбираю','gift'=>'Тёплый пол','size'=>'3 метра'];
         if ($input['form'] === 'transformation') $input['project'] = $kind === 'gift' ? 'Тёплый пол' : 'Лоджия с рабочим местом';
         $input['recipient'] = 'attacker@example.org';
+        foreach (['9999999999','Роман3','１２３','Ли٢','---'] as $name) {
+            $invalid=$input; $invalid['name']=$name;
+            fails(fn()=>normalize_mail_lead($invalid,$options),InvalidArgumentException::class);
+        }
+        foreach (['Анна-Мария','Пётр Иванов','O’Connor'] as $name) {
+            $named=$input; $named['name']=$name;
+            check(normalize_mail_lead($named,$options)['name']===$name,'Valid name rejected');
+        }
         $lead = normalize_mail_lead($input,$options);
         check(deliver_mail_lead($lead,$sender,$dir,'127.0.0.1')['ok'],'Form not accepted');
         check(deliver_mail_lead($lead,$sender,$dir,'127.0.0.1')['ok'],'Duplicate failed');
@@ -28,6 +44,7 @@ try {
         fails(fn()=>normalize_mail_lead($invalid,$options),InvalidArgumentException::class);
     }
     $popup = $base; $popup['form']='callback-popup'; unset($popup['name']);
+    fails(fn()=>normalize_mail_lead($popup+['name'=>'123'],$options),InvalidArgumentException::class);
     foreach (['exit-intent','scroll-end','time-on-site'] as $index=>$trigger) {
         $popup['requestId'] = sprintf('bbbbbbbb-1234-1234-1234-%012d',$index+1); $popup['trigger']=$trigger;
         $lead=normalize_mail_lead($popup,$options);
