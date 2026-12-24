@@ -586,6 +586,24 @@ for(const file of pages){
   if(html.includes('case-intro'))assert.ok(schemaTypes.includes('Article'),file+' missing Article schema');
   const webpage=schema['@graph'].find(item=>item['@type']==='WebPage');
   assert.equal(webpage.url,canonical,file+' WebPage schema must use the canonical URL');
+  if(isContentPage){
+   const business=schema['@graph'].find(node=>node['@id']===company.origin+'/#business');
+   const service=schema['@graph'].find(node=>node['@type']==='Service');
+   assert.equal(business.alternateName,'АртБалкон');
+   assert.equal(business.priceRange,undefined,'Unverified price bracket on '+file);
+   assert.equal(service.provider['@id'],business['@id']);
+   assert.equal(service.mainEntityOfPage['@id'],webpage['@id']);
+   assert.equal(webpage.mainEntity['@id'],service['@id']);
+   assert.deepEqual(service.areaServed,business.areaServed);
+   assert.equal(service.description,webpage.description);
+   assert.equal(service.offers?.availability,undefined);
+   const photo=new URL(service.image).pathname;
+   const img=html.match(/<img\b[^>]+>/g).find(tag=>tag.includes(' src="'+photo+'"'));
+   const alt=img?.match(/\salt="([^"]+)"/)?.[1];
+   assert.ok(alt,file+' needs a visible source for the service image');
+   assert.ok(html.includes('property="og:image:alt" content="'+alt+'"'));
+   assert.ok(html.includes('name="twitter:image:alt" content="'+alt+'"'));
+  }
   for(const service of schema['@graph'].filter(item=>item['@type']==='Service'))assert.equal(service.url,canonical,file+' Service schema must use the canonical URL');
  }
  for(const match of html.matchAll(/<img\s[^>]+>/g)){
@@ -788,6 +806,12 @@ if(staticOnly)await assert.rejects(stat(join(root,'sitemap.xml')),/ENOENT/,'Prev
 const sitemapUrls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
 assert.deepEqual(new Set(sitemapUrls),indexedCanonicals,'sitemap must contain exactly the indexable canonical URLs');
 assert.equal(sitemapUrls.length,indexedCanonicals.size,'sitemap must not contain duplicate URLs');
+const imageEntries=[...sitemap.matchAll(/<url><loc>([^<]+)<\/loc><image:image><image:loc>([^<]+)<\/image:loc><\/image:image><\/url>/g)];
+assert.equal(imageEntries.length,sitemapUrls.length,'One representative image per canonical page');
+for(const [,url,image] of imageEntries){
+ const html=await readFile(canonicals.get(url),'utf8');
+ assert.ok(html.includes('property="og:image" content="'+image+'"'),url+' forwards a different photo to search engines');
+}
 assert.ok(!sitemapUrls.some(url=>url.endsWith('/balkon-pod-klyuch/')),'Retired turnkey route must stay out of the sitemap');
 for(const url of sitemapUrls){
  const path=new URL(url).pathname,sitePath=base==='/'?path:'/'+path.slice(base.length);

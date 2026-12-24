@@ -341,6 +341,20 @@ console.log('First screen CSS: '+Buffer.byteLength(core)+' bytes; sections: '+Bu
 // Legal and error pages have no separate hero, so load their styles normally.
 const lowerLink='<link rel="stylesheet" href="'+sectionPath+'">';
 const lowerAsync='<link rel="preload" as="style" href="'+sectionPath+'" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript>'+lowerLink+'</noscript>';
+// Resolve the image after responsive substitutions so that social cards and
+// the image sitemap refer to the same photograph actually present on the page.
+const serviceImages=new Map();
+function describePreview(html,path){
+ const tag=html.match(/<meta property="og:image" content="([^"]+)">/);
+ if(!tag?.[1].startsWith(company.origin+'/assets/'))throw Error('Missing local preview on '+path);
+ const src=tag[1].slice(company.origin.length);
+ const photo=html.match(/<img\b[^>]*>/g)?.find(img=>img.includes(' src="'+src+'"'));
+ const alt=photo?.match(/\salt="([^"]+)"/)?.[1];
+ if(!alt)throw Error('Missing matching preview image on '+path+': '+src);
+ serviceImages.set(path,tag[1]);
+ // The attribute has already been escaped in the rendered image.
+ return html.replace(/<meta property="og:image:alt" content="[^"]*">/,()=>'<meta property="og:image:alt" content="'+alt+'"><meta name="twitter:image:alt" content="'+alt+'">');
+}
 for(const {file,html:template,path} of pendingPages){
  // Every document, including the custom 404, has shared callback forms.
  // Never put contact details in a URL, even if a script fails to initialize.
@@ -353,7 +367,7 @@ for(const {file,html:template,path} of pendingPages){
  const withStyles=html.replace(/<link\b[^>]*href="\/styles\.css\?v=[^"]+"[^>]*>/,tag=>tag.replace(/\/styles\.css\?v=[^"]+/,criticalPath)+lowerAsync);
  if(!withStyles.includes(sectionPath))throw Error('Missing styles for '+path);
  const optimized=responsivePreviews(optimizeHtml(withStyles,path));
- await writeFile(file,baseHtml(optimized));
+ await writeFile(file,baseHtml(describePreview(optimized,path)));
 }
 if(mailForms){
  await mkdir('dist/api',{recursive:true});
@@ -363,8 +377,15 @@ if(mailForms){
 }
 await writeFile('dist/site-config.json',JSON.stringify({...integrations,basePath:base,leadEndpoint:mailForms?'/api/leads.php':staticOnly?null:integrations.leadEndpoint}));
 // Keep preview pages crawlable so robots can see noindex; only production publishes a sitemap.
-await writeFile('dist/robots.txt',`User-agent: *\nAllow: ${base}\nDisallow: ${base}api/\nClean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid\n${staticOnly?'':`Sitemap: ${company.origin}/sitemap.xml\n`}`);
-if(!staticOnly)await writeFile('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+routes.map(path=>`<url><loc>${company.origin}${path}</loc></url>`).join('')+'</urlset>');
+await writeFile('dist/robots.txt',`User-agent: *\nAllow: ${base}\nDisallow: ${base}api/\nClean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&utm_id&yclid&ysclid&gclid&gbraid&wbraid\n${staticOnly?'':`Sitemap: ${company.origin}/sitemap.xml\n`}`);
+if(!staticOnly){
+ const entries=routes.map(path=>{
+  const image=serviceImages.get(path);
+  if(!image)throw Error('Missing sitemap image: '+path);
+  return `<url><loc>${esc(company.origin+path)}</loc><image:image><image:loc>${esc(image)}</image:loc></image:image></url>`;
+ });
+ await writeFile('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'+entries.join('\n')+'\n</urlset>\n');
+}
 await writeFile('dist/yandex-direct.xml',await renderDirectFeed());
 // Keep source originals in public; publish only assets referenced by the built site.
 async function builtFiles(dir){const files=[];for(const entry of await readdir(dir,{withFileTypes:true})){const file=join(dir,entry.name);files.push(...entry.isDirectory()?await builtFiles(file):[file]);}return files;}
