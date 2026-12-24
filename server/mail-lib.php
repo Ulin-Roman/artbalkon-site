@@ -16,9 +16,10 @@ function normalize_mail_lead($input, $options) {
     if ($estimate && !isset($input['detail'], $input['gift'])) throw new InvalidArgumentException('Ответьте на все вопросы расчёта.');
     $name = lead_text(array_key_exists('name',$input) ? $input['name'] : '', 70);
     if (!$popup && !$estimate && !$mini && $name === '') throw new InvalidArgumentException('Укажите имя.');
+    if ($name !== '' && (!preg_match('/\p{L}/u', $name) || preg_match('/\p{N}/u', $name))) throw new InvalidArgumentException('Укажите имя без цифр.');
     $phone = preg_replace('/\D/', '', lead_text($input['phone'] ?? null, 30));
     if (strlen($phone) === 10) $phone = '7'.$phone;
-    if (!preg_match('/^[78][0-9]{10}$/', $phone) || preg_match('/^([0-9])\1{9}$/', substr($phone,1))) throw new InvalidArgumentException('Проверьте номер телефона.');
+    if (!preg_match('/^[78][0-9]{10}$/', $phone) || max(count_chars(substr($phone,1),1)) >= 9) throw new InvalidArgumentException('Проверьте номер телефона.');
     $id = $input['requestId'] ?? '';
     if (!is_string($id) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $id)) throw new InvalidArgumentException('Обновите страницу и попробуйте ещё раз.');
     $lead = ['requestId'=>strtolower($id),'form'=>$form,'name'=>$name,'phone'=>'+7'.substr($phone,1),'consent'=>true,'consentVersion'=>'2026-09-16','page'=>lead_text($input['page'] ?? '/',500)];
