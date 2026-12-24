@@ -283,13 +283,8 @@ body.turnkey-page .ab-wrap.ab-hero{width:100%;padding-inline:calc((100% - var(--
 .turnkey-page :is(.application-modal,.quiz-modal).is-submitted .thank-you{align-items:flex-start;text-align:left}
 .turnkey-page .callback-modal .contact-note{text-align:center}
 
-.turnkey-page .cookie-notice{box-shadow:0 4px 18px #0937361c;border:1px solid var(--ab-line);border-radius:16px;padding:10px 14px;max-width:430px;gap:12px}
-.turnkey-page .cookie-notice p{font-size:13px;line-height:1.4}
 .turnkey-page .cookie-notice .cookie-notice-accept{min-height:36px;font-size:13px;padding:7px 14px}
 @media(max-width:700px){
- .turnkey-page .cookie-notice{left:10px;right:auto;bottom:8px;width:min(420px,100% - 20px);padding:8px 10px;gap:10px}
- .turnkey-page .cookie-notice p{font-size:12px}
- .turnkey-page .cookie-notice:not([hidden]){display:flex;align-items:center}
  .turnkey-page .cookie-notice .cookie-notice-accept{width:auto;min-width:auto}
 }
 @media(prefers-reduced-motion:reduce){.ab-options label>span{transition:none}}
