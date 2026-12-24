@@ -3,6 +3,7 @@ import {createCalculatorSceneLoader} from './calculator-scene-loader.mjs';
 import {mountRetentionPopup} from './retention-popup.mjs';
 import {hydrateVideo,mountResponsiveVideo,mountAmbientVideo} from './media-lifecycle.mjs';
 import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs';
+import {mountNameField,nameIsValid} from '../src/name-field.mjs';
 (() => {
  'use strict';
  const $=s=>document.querySelector(s);
@@ -188,9 +189,15 @@ import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs'
  lazyVideos.forEach(video=>{video.addEventListener('pointerdown',()=>hydrateVideo(video),{once:true});video.addEventListener('focus',()=>hydrateVideo(video),{once:true});});
  document.querySelectorAll('[data-ambient-video]').forEach(video=>mountAmbientVideo(video,{reducedMotion}));
  document.querySelectorAll('input[name="phone"]').forEach(mountPhoneMask);
+ document.querySelectorAll('[data-lead-form] input[name="name"]').forEach(mountNameField);
  function validate(form,scope=form){
   const fields=[...scope.querySelectorAll('input,select,textarea')].filter(el=>!el.closest('.honeypot'));
-  for(const el of fields){if(el.name==='phone')el.setCustomValidity(phoneIsValid(el.value)?'':'Введите 10 цифр после +7. Номер не должен состоять из одинаковых цифр.');if(el.name==='name'||el.name==='size')el.setCustomValidity(el.value.trim()?'':'Пожалуйста, заполните это поле.');if(!el.checkValidity()){el.reportValidity();el.focus();return false;}}
+  for(const el of fields){
+   if(el.name==='phone')el.setCustomValidity(phoneIsValid(el.value)?'':'Проверьте все 10 цифр номера после +7.');
+   if(el.name==='name')el.setCustomValidity(nameIsValid(el.value)?'':'Укажите имя без цифр.');
+   if(el.name==='size')el.setCustomValidity(el.value.trim()?'':'Пожалуйста, заполните это поле.');
+   if(!el.checkValidity()){el.reportValidity();el.focus();return false;}
+  }
   return true;
  }
  document.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{el.setCustomValidity('');el.closest('form')?.querySelector('.form-error')?.replaceChildren();}));
@@ -324,33 +331,30 @@ import {mountPhoneMask,phoneIsValid,phoneNationalDigits} from './phone-mask.mjs'
  }
  document.querySelectorAll('[data-lead-form]').forEach(form=>{if(formGoalState.bound.has(form))return;formGoalState.bound.add(form);let submitting=false,id=null,lastPayload=null;
   const submit=form.querySelector('[type="submit"]');
-  const estimate=form.matches('[data-shared-questions],#ab-mini-form,#ab-contact-form');
+  const phone=form.elements.namedItem('phone'),name=form.elements.namedItem('name');
   const syncSubmit=()=>{
    if(submitting||!submit.isConnected)return;
-   if(!estimate){submit.disabled=false;return;}
-   const phone=form.elements.namedItem('phone'),name=form.elements.namedItem('name');
    const valid=phoneIsValid(phone.value);
-   submit.disabled=!valid||!form.elements.consent.checked||!!(name?.required&&!name.value.trim());
+   submit.disabled=!valid||!form.elements.consent.checked||!!(name?.required&&!nameIsValid(name.value));
    const repeated=!valid&&phoneNationalDigits(phone.value).length===10;
    let note=form.querySelector('.ab-phone-warning');
    if(repeated&&!note){
     note=document.createElement('small');
     note.className='ab-phone-warning';
     note.setAttribute('role','alert');
-    note.textContent='Проверьте номер. Все цифры после +7 одинаковые.';
+    note.textContent='Проверьте номер. Слишком много одинаковых цифр.';
     phone.after(note);
    }
    if(note&&!repeated)note.remove();
    if(repeated)phone.setAttribute('aria-invalid','true');
    else phone.removeAttribute('aria-invalid');
   };
-  if(estimate){
-   form.addEventListener('ab:sync-submit',syncSubmit);
-   form.addEventListener('input',syncSubmit);
-   form.addEventListener('change',syncSubmit);
-   form.addEventListener('reset',()=>requestAnimationFrame(syncSubmit));
-   window.addEventListener('pageshow',syncSubmit);
-  }
+  form.addEventListener('ab:sync-submit',syncSubmit);
+  form.addEventListener('input',syncSubmit);
+  form.addEventListener('change',syncSubmit);
+  form.addEventListener('compositionend',syncSubmit);
+  form.addEventListener('reset',()=>requestAnimationFrame(syncSubmit));
+  window.addEventListener('pageshow',syncSubmit);
   form.addEventListener('submit',async e=>{e.preventDefault();if(submitting)return;
    const quizController=quizControllers.get(form);if(quizController&&!quizController.atLastStep()){quizController.advance();return;}if(!validate(form))return;
    const error=form.querySelector('.form-error');

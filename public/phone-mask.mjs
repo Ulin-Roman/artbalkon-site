@@ -18,7 +18,11 @@ export function formatPhone(value){
 
 export function phoneIsValid(value){
  const digits=phoneNationalDigits(value);
- return /^\d{10}$/.test(digits)&&!(/^(\d)\1{9}$/.test(digits));
+ if(digits.length!==10)return false;
+ // At least two positions must differ from the most frequent national digit.
+ const counts=Array(10).fill(0);
+ for(const digit of digits)if(++counts[digit]>=9)return false;
+ return true;
 }
 
 // Editing counts phone digits rather than punctuation, keeping the caret near the edit.
