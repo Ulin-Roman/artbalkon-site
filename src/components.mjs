@@ -304,7 +304,11 @@ sourceServiceDetails['osteklenie-i-otdelka-balkonov']={...sourceServiceDetails['
 const sourceServiceDetailsSection=s=>{const detail=sourceServiceDetails[s.slug];if(!detail)return '';return `<section class="section container source-service-details finishing-materials" aria-labelledby="source-service-${esc(s.slug)}"><div class="section-heading"><div><p class="eyebrow">ПОДРОБНО ОБ УСЛУГЕ</p><h2 id="source-service-${esc(s.slug)}">${esc(detail.title)}</h2></div><p class="section-description explanatory-subtitle">${esc(detail.intro)}</p></div><div class="source-service-details-grid">${detail.items.map(([title,text],index)=>`<article><div class="finishing-material-copy"><h3>${esc(title)}</h3><p>${esc(text)}</p></div><figure class="finishing-material-thumb"><img src="/assets/${finishingMaterialImages[index]}" width="320" height="320" loading="lazy" decoding="async" alt="${esc(title)} — пример материала для отделки"></figure></article>`).join('')}</div><div class="section-cta">${button('Получить консультацию','#quiz','',true,true)}</div></section>`;};
 const serviceFaqSection=s=>{const seo=serviceSeo[s.slug];if(!seo)return '';return `<section class="soft-section" id="faq"><div class="section container service-page-faq"><div><p class="eyebrow">ВАЖНО ЗНАТЬ</p><h2>Ответы на вопросы</h2><p class="explanatory-subtitle">Коротко отвечаем на вопросы, которые возникают до замера и расчёта.</p></div><div>${seo.faq.map(([q,a])=>`<details><summary>${esc(q)}<span aria-hidden="true">+</span></summary><p>${esc(a)}</p></details>`).join('')}</div></div></section>`;};
 export const consent=id=>`<label class="consent" for="${id}"><input id="${id}" name="consent" type="checkbox" required checked autocomplete="off"><span>Соглашаюсь на <a href="/consent/" target="_blank">обработку персональных данных</a> и ознакомлен(а) с <a href="/privacy/" target="_blank">политикой конфиденциальности</a>.</span></label>`;
-const contactInputs=({phoneOnly=false}={})=>`<div class="field-row">${phoneOnly?'':'<label class="field">Ваше имя<input name="name" autocomplete="given-name" maxlength="70" placeholder="Как к вам обращаться" required></label>'}<label class="field">Телефон<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="18" value="+7 (___) ___-__-__" placeholder="+7 (___) ___-__-__" required></label></div><div class="honeypot" aria-hidden="true"><label>Сайт<input name="website" tabindex="-1" autocomplete="off"></label></div>`;
+const contactInputs=({phoneOnly=false,compact=false}={})=>{
+ const name=`<label class="field">${compact?'':'Ваше имя'}<input name="name" autocomplete="given-name" maxlength="70" ${compact?'aria-label="Ваше имя" placeholder="Ваше имя"':'placeholder="Как к вам обращаться"'} required></label>`;
+ const phone=`<label class="field">${compact?'':'Телефон'}<input name="phone" ${compact?'aria-label="Телефон" ':''}type="tel" inputmode="numeric" autocomplete="tel" maxlength="18" value="+7 (___) ___-__-__" placeholder="+7 (___) ___-__-__" required></label>`;
+ return `<div class="field-row">${phoneOnly?'':name}${phone}</div><div class="honeypot" aria-hidden="true"><label>Сайт<input name="website" tabindex="-1" autocomplete="off"></label></div>`;
+};
 export const contactFields=(id,options)=>contactInputs(options)+consent(id);
 const question=(title,name,options)=>({title,name,options});
 const exactQuiz=(heading,progress,object,service,questions=[])=>({heading,progress,hidden:{object,service},questions});
@@ -508,7 +512,23 @@ export function inlineEstimate(subject=null){
 
 const asQuizModal=markup=>markup.replace('<section class="section container cost-calculator-section" id="quiz"><h2 class="quiz-mobile-title">Получить консультацию</h2><div class="quiz-layout">','<dialog class="quiz-modal" id="quiz-modal" aria-labelledby="quiz-title-modal"><div class="quiz-modal-shell"><button class="quiz-modal-close" type="button" aria-label="Закрыть форму консультации">×</button><div class="quiz-layout">').replace('</form></div></section>','</form></div></div></dialog>').replaceAll('id="quiz-title"','id="quiz-title-modal"').replaceAll('id="step-count"','id="step-count-modal"').replaceAll('id="quiz-progress"','id="quiz-progress-modal"').replaceAll('id="quiz-back"','id="quiz-back-modal"').replaceAll('id="quiz-submit"','id="quiz-submit-modal"').replaceAll('id="quiz-consent"','id="quiz-consent-modal"').replaceAll('for="quiz-consent"','for="quiz-consent-modal"');
 export function quizModal(service=null,{withGlazingChoice=false}={}){return asQuizModal(quiz(service,{withGlazingChoice}));}
-const callbackModal=({description='',note='Перезвоним в течение 10 мин.',consentAfterSubmit=true}={})=>{
+const callbackModal=()=>`<dialog class="application-modal callback-modal" id="callback-modal" aria-labelledby="callback-modal-title" aria-describedby="callback-modal-description">
+ <div class="application-modal-shell">
+  <button class="application-close callback-modal-close" type="button" aria-label="Закрыть форму"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <div class="application-modal-copy">
+   <h2 id="callback-modal-title">Заказать звонок</h2>
+   <p id="callback-modal-description">Посмотрю ваш дом на карте, обсудим балкон или лоджию и рассчитаем примерную стоимость.</p>
+  </div>
+  <form class="contact-form application-form" data-lead-form="callback" novalidate>
+   ${contactInputs({compact:true})}
+   <p class="form-error" role="alert"></p>
+   <button class="button" type="submit" disabled>Заказать звонок</button>
+   ${consent('callback-modal-consent')}
+  </form>
+ </div>
+</dialog>`;
+
+const giftLeadModal=({description='',note='Перезвоним в течение 10 мин.',consentAfterSubmit=true}={})=>{
  const terms=consent('callback-modal-consent');
  const action=`<p class="form-error" role="alert"></p><button class="button" type="submit" disabled>Заказать звонок ${buttonArrow}</button>`;
  return `<dialog class="application-modal callback-modal" id="callback-modal" aria-labelledby="callback-modal-title"><div class="application-modal-shell"><button class="application-close callback-modal-close" type="button" aria-label="Закрыть форму">×</button><div class="application-modal-copy"><p class="eyebrow">МЫ ПЕРЕЗВОНИМ</p><h2 id="callback-modal-title">Заказать звонок</h2>${description?`<p>${esc(description)}</p>`:''}<strong>Ежедневно, с 9:00 до 21:00</strong></div><form class="contact-form application-form" data-lead-form="callback" novalidate>${contactInputs()}${consentAfterSubmit?action+terms:terms+action}<p class="contact-note">${esc(note)}</p></form></div></dialog>`;
@@ -519,7 +539,7 @@ const retentionModal=()=>`<dialog class="retention-modal" id="retention-modal" a
 const giftBadge=()=>`<button class="gift-badge" type="button" data-gift-open aria-haspopup="dialog" aria-controls="gift-modal" aria-label="Подарок до ${promotionDeadline} — выбрать подарок"><span>Подарок до ${promotionDeadline}</span><span class="gift-badge-icon" aria-hidden="true"><img class="gift-3d-fallback" src="/assets/promo-gift-gold.webp" width="192" height="192" alt="" aria-hidden="true"></span></button>`;
 const giftDialogs=service=>{
  const choices=promotionSection(service).replaceAll('promotion-title','gift-title').replaceAll('data-application','data-promo-choice');
- const lead=callbackModal({
+ const lead=giftLeadModal({
   consentAfterSubmit:false,
   description:'Оставьте имя и телефон. Менеджер свяжется с вами и уточнит условия акции для вашего комплексного заказа.',
   note:'Перезвоним в рабочее время.'

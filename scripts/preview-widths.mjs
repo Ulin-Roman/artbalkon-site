@@ -655,9 +655,10 @@ function verify(servicePaths){
       const doc=frame.contentDocument.documentElement;
       const callback=doc.querySelector('#callback-modal');
       const terms=callback?.querySelector('button[type="submit"] + label.consent');
-      if(!terms?.nextElementSibling?.matches('.contact-note')||!terms.querySelector('input[name=consent]:required:checked')||
+      if(!terms||terms.nextElementSibling||!callback.querySelector('input[name=name][placeholder="Ваше имя"]')||
+         !callback.querySelector('#callback-modal-description')||!terms.querySelector('input[name=consent]:required:checked')||
          !terms.querySelector('a[href$="/privacy/"]')||!terms.querySelector('a[href$="/consent/"]'))
-        throw Error(frame.contentWindow.location.pathname+' callback consent must follow the submit button and precede the note');
+        throw Error(frame.contentWindow.location.pathname+' callback consent must follow the submit button and finish the form');
       for(const px of screens){
         frame.width=String(px);
         frame.height=px===844?'390':'850';
@@ -669,8 +670,9 @@ function verify(servicePaths){
           callback.showModal();
           const button=terms.previousElementSibling.getBoundingClientRect();
           const policy=terms.getBoundingClientRect();
-          const note=terms.nextElementSibling.getBoundingClientRect();
-          if(!policy.width||button.bottom>policy.top+1||policy.bottom>note.top+1||
+          const fields=Array.from(callback.querySelectorAll('.field input'),field=>field.getBoundingClientRect());
+          if(!policy.width||button.bottom>policy.top+1||callback.offsetWidth>520||fields.length!==2||
+             fields.some(field=>field.height!==52)||fields[0].bottom>fields[1].top||fields[1].bottom>button.top||
              callback.scrollWidth>callback.clientWidth+1||terms.scrollWidth>terms.clientWidth+1)
             throw Error('Callback layout at '+px+'px');
           callback.close();
