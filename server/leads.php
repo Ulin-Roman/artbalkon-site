@@ -1,22 +1,57 @@
 <?php
-ini_set('display_errors','0');
+declare(strict_types=1);
+
+ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
-require __DIR__.'/mail-lib.php';
+
+function reply(int $status, array $result): void
+{
+    http_response_code($status);
+    echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    exit;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
+    reply(405, ['ok' => false, 'message' => 'Используйте форму сайта.']);
+}
+if (!in_array($_SERVER['HTTP_ORIGIN'] ?? '', ['https://artbalkon.site', 'https://www.artbalkon.site'], true)) {
+    reply(403, ['ok' => false, 'message' => 'Отправьте заявку с сайта artbalkon.site.']);
+}
+
 try {
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Allow: POST'); http_response_code(405); echo json_encode(['ok'=>false,'message'=>'Используйте форму сайта.']); exit; }
-    if (!in_array($_SERVER['HTTP_ORIGIN'] ?? '',['https://artbalkon.site','https://www.artbalkon.site'],true)) { http_response_code(403); echo json_encode(['ok'=>false,'message'=>'Отправьте заявку с сайта artbalkon.site.']); exit; }
-    if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) throw new InvalidArgumentException('Некорректная заявка.');
-    $body = file_get_contents('php://input',false,null,0,10241);
-    if (strlen($body) > 10240) throw new InvalidArgumentException('Заявка слишком большая.');
-    $options = json_decode(file_get_contents(__DIR__.'/lead-options.json'),true,512,JSON_THROW_ON_ERROR);
-    $input = json_decode($body,true,32,JSON_THROW_ON_ERROR);
-    $lead = normalize_mail_lead($input,$options);
-    $result = deliver_mail_lead($lead,function($to,$subject,$body,$headers) { return function_exists('mail') && @mail($to,$subject,$body,$headers); },lead_storage(),$_SERVER['REMOTE_ADDR'] ?? 'unknown');
-    echo json_encode($result,JSON_UNESCAPED_UNICODE);
-} catch (InvalidArgumentException $e) {
-    http_response_code(400); echo json_encode(['ok'=>false,'message'=>$e->getMessage()],JSON_UNESCAPED_UNICODE);
-} catch (Throwable $e) {
-    http_response_code(503); echo json_encode(['ok'=>false,'message'=>'Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам.'],JSON_UNESCAPED_UNICODE);
+    $type = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '', 2)[0]));
+    if ($type !== 'application/json') {
+        throw new InvalidArgumentException('Некорректная заявка.');
+    }
+    $limit = 10240;
+    if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $limit) {
+        throw new InvalidArgumentException('Заявка слишком большая.');
+    }
+    $body = file_get_contents('php://input', false, null, 0, $limit + 1);
+    if ($body === false) {
+        throw new RuntimeException('Request body unavailable');
+    }
+    if (strlen($body) > $limit) {
+        throw new InvalidArgumentException('Заявка слишком большая.');
+    }
+    try {
+        $payload = json_decode($body, true, 32, JSON_THROW_ON_ERROR);
+    } catch (JsonException $error) {
+        throw new InvalidArgumentException('Некорректная заявка.');
+    }
+
+    require __DIR__ . '/mail-lib.php';
+    $options = json_decode(file_get_contents(__DIR__ . '/lead-options.json'), true, 32, JSON_THROW_ON_ERROR);
+    $lead = normalize_mail_lead($payload, $options);
+    $send = static function (string $recipient, string $subject, string $body, array $headers): bool {
+        return function_exists('mail') && @mail($recipient, $subject, $body, $headers);
+    };
+    reply(200, deliver_mail_lead($lead, $send, lead_storage(), $_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+} catch (InvalidArgumentException $error) {
+    reply(400, ['ok' => false, 'message' => $error->getMessage()]);
+} catch (Throwable $error) {
+    reply(503, ['ok' => false, 'message' => 'Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам.']);
 }

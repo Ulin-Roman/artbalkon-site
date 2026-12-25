@@ -39,14 +39,14 @@ export function splitSections(css){
 
 // Only content-addressed derivatives get the long cache lifetime. Originals
 // remain available to the viewer and the comparison dialog via src/data-*.
-export function makePreviews(encoder,promotions=new Set()){
+export function makePreviews(encoder,promotions=new Set(),root='dist'){
   if(!encoder)return html=>html;
   const dir='/assets/preview-sizes',cache=new Map();
-  mkdirSync('dist'+dir,{recursive:true});
+  mkdirSync(root+dir,{recursive:true});
   function variant(source,width){
     const key=source+'@'+width;
     if(cache.has(key))return cache.get(key);
-    const input='dist'+source,output='dist'+dir+'/next.webp';
+    const input=root+source,output=root+dir+'/next.webp';
     // Keep full-size gallery assets intact. Compress only the intermediate covers.
     const quality=width<=200?'76':(width===448||width===688||promotions.has(source)||source.startsWith('/assets/quiz-'))?'77':'82';
     const args=encoder==='cwebp'
@@ -57,7 +57,7 @@ export function makePreviews(encoder,promotions=new Set()){
     if(bytes.toString('ascii',8,12)!=='WEBP')throw Error('Invalid preview: '+source);
     const hash=createHash('sha256').update(bytes).digest('hex').slice(0,16);
     const url=dir+'/ab-'+hash+'-'+width+'.webp';
-    renameSync(output,'dist'+url);
+    renameSync(output,root+url);
     cache.set(key,url);
     return url;
   }

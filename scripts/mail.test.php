@@ -116,5 +116,22 @@ try {
     $before=count($calls);
     fails(fn()=>deliver_mail_lead($lead,$sender,$dir,'127.0.0.3'),RuntimeException::class);
     check(count($calls)===$before,'Rate limit did not stop mail');
+    // An entry recorded before this release must suppress the same retry.
+    $oldLead = normalize_mail_lead($base, $options);
+    $history = ['id:'.$oldLead['requestId'] => [
+        'time' => time(), 'ip' => hash('sha256', '127.0.0.1'), 'sent' => true,
+        'fingerprint' => hash('sha256', json_encode($oldLead, JSON_UNESCAPED_UNICODE)),
+    ]];
+    $journalPath = $dir.'/journal.json';
+    file_put_contents($journalPath, json_encode($history, JSON_THROW_ON_ERROR));
+    check(deliver_mail_lead($oldLead, $sender, $dir, '127.0.0.10')['ok'], 'Existing receipt not found');
+    check(count($calls) === $before, 'Resent an acknowledged lead');
+    foreach (['{', 'null', '{"id:broken":{"sent":true}}', ''] as $broken) {
+        file_put_contents($journalPath, $broken);
+        fails(fn()=>deliver_mail_lead($oldLead, $sender, $dir, '127.0.0.10'),
+            $broken === '{' ? JsonException::class : RuntimeException::class);
+        check(file_get_contents($journalPath) === $broken, 'Overwrote invalid journal');
+        check(count($calls) === $before, 'Sent without a valid journal');
+    }
     echo "Mail handler: five original form flows, phone-only estimate and popup, recipient, validation, retry, duplicate and rate limit checks passed.\n";
 } finally { foreach(glob($dir.'/*') as $file) unlink($file); rmdir($dir); }
