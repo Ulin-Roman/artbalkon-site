@@ -1,6 +1,7 @@
 import {build as bundleScript} from 'esbuild';
-import {mkdir,readFile,writeFile,cp,rm,readdir} from 'node:fs/promises';
-import {resolve,relative,join,sep} from 'node:path';
+import {mkdir,readFile,writeFile,cp,rm} from 'node:fs/promises';
+import {resolve,relative} from 'node:path';
+import {readBuildTarget} from './build-target.mjs';
 import {createHash} from 'node:crypto';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {optimizeCss,imageSource} from './optimize.mjs';
@@ -8,12 +9,15 @@ import {makePreviews,splitSections} from './delivery.mjs';
 import {renderDirectFeed} from './direct-feed.mjs';
 import {deduplicatePublishedAssets} from './deduplicate-assets.mjs';
 import {heroImageSizes} from './hero-image-sizes.mjs';
+if(resolve('.')!==resolve(import.meta.dirname,'..'))throw Error('Run the build from the project root.');
+const {base,staticOnly,mailForms,feedDate}=readBuildTarget(company.origin);
 const responsiveImages=JSON.parse(await readFile('src/responsive-images.json','utf8'));
 const cottageGalleryPreviews=JSON.parse(await readFile('src/cottage-gallery-previews.json','utf8'));
 const appSource=await readFile('public/app.js','utf8');
 const pendingPages=[];
-const giftVersion=createHash('sha256').update(await readFile('src/gift-3d.mjs','utf8')).update(await readFile('package-lock.json','utf8')).digest('hex').slice(0,12);
-const calculatorSceneVersion=createHash('sha256').update(await readFile('public/calculator-scene.mjs','utf8')).update(await readFile('package-lock.json','utf8')).digest('hex').slice(0,12);
+const lockfile=await readFile('package-lock.json','utf8');
+const giftVersion=createHash('sha256').update(await readFile('src/gift-3d.mjs','utf8')).update(lockfile).digest('hex').slice(0,12);
+const calculatorSceneVersion=createHash('sha256').update(await readFile('public/calculator-scene.mjs','utf8')).update(lockfile).digest('hex').slice(0,12);
 // Static imports are bundled into the existing classic deferred script.
 const appContents=appSource.replace("'gift-3d.js'","'gift-3d.js?v="+giftVersion+"'").replace("'calculator-scene.js'","'calculator-scene.js?v="+calculatorSceneVersion+"'");
 const appBundle=await bundleScript({stdin:{contents:appContents,resolveDir:resolve('public'),sourcefile:'app.js',loader:'js'},bundle:true,minify:true,format:'iife',target:['chrome100','firefox100','safari15.4'],legalComments:'none',write:false});
@@ -152,12 +156,6 @@ const optimizeHtml=(html,pagePath)=>html.replace(/https:\/\/[^"\s<>]+\/assets\/[
 import {shellWithQuiz as shell,previewHome,servicePageWithSeo as servicePage,esc,serviceHeroAsset} from '../src/components.mjs';
 import {company,services,serviceSeo,integrations} from '../src/content.mjs';
 import {showHeroPrices} from '../src/landing-pages.mjs';
-const rawBase=process.env.SITE_BASE_PATH||'/';
-if(!/^\/(?:[a-zA-Z0-9._-]+\/)*$/.test(rawBase))throw Error('SITE_BASE_PATH must be an absolute path ending with /.');
-const base=rawBase;
-const staticOnly=process.env.SITE_STATIC_ONLY==='true';
-const mailForms=process.env.SITE_MAIL_FORMS==='true';
-if(mailForms&&(staticOnly||base!=='/'||company.origin!=='https://artbalkon.site'))throw Error('Mail forms are only supported on the production PHP host.');
 const imageAsset=name=>`/assets/${/\.[a-z0-9]+$/i.test(name)?name:`${name}.webp`}`;
 // The publicly accessible Pages preview must not compete with the production site in search.
 const baseHtml=html=>{
@@ -386,19 +384,10 @@ if(!staticOnly){
  });
  await writeFile('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'+entries.join('\n')+'\n</urlset>\n');
 }
-await writeFile('dist/yandex-direct.xml',await renderDirectFeed());
+await writeFile('dist/yandex-direct.xml',await renderDirectFeed({now:feedDate}));
 // Keep source originals in public; publish only assets referenced by the built site.
-async function builtFiles(dir){const files=[];for(const entry of await readdir(dir,{withFileTypes:true})){const file=join(dir,entry.name);files.push(...entry.isDirectory()?await builtFiles(file):[file]);}return files;}
-const builtRoot=resolve('dist'),assetRoot=join(builtRoot,'assets');
-const duplicates=await deduplicatePublishedAssets(builtRoot);
-const built=await builtFiles(builtRoot);
-const referenceText=(await Promise.all(built.filter(file=>/\.(html|css|js|json|xml|txt|svg)$/.test(file)).map(file=>readFile(file,'utf8')))).join('\n').replaceAll('\\','/');
-let omitted=0;
-for(const file of built){
- if(!file.startsWith(assetRoot+sep))continue;
- const asset=relative(builtRoot,file).replaceAll('\\','/');
- if(!referenceText.includes(asset)){await rm(file);omitted++;}
-}
+const duplicates=await deduplicatePublishedAssets('dist',{prune:true});
+const {omitted}=duplicates;
 console.log(`Shared assets: ${duplicates.aliases} byte-identical duplicates (${duplicates.duplicateBytes} bytes)`);
 console.log(`Optimized CSS: ${cssResult.removed.length} unused selectors removed; CSS ${Buffer.byteLength(cssResult.code)} bytes, JS ${Buffer.byteLength(appCode)} bytes`);
 console.log(`ArtBalkon: ${routes.length+2} pages built; ${omitted} unused source assets omitted from dist`);

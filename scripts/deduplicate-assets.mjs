@@ -1,4 +1,4 @@
-import {readFile,writeFile,readdir,realpath} from 'node:fs/promises';
+import {readFile,writeFile,readdir,realpath,rm} from 'node:fs/promises';
 import {resolve,join,relative,sep,isAbsolute} from 'node:path';
 
 // Source URLs and originals stay intact; only byte-identical published files share a URL.
@@ -12,8 +12,9 @@ const candidates=[
 ];
 const escapePattern=value=>value.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&');
 
-export async function deduplicatePublishedAssets(outputDirectory){
+export async function deduplicatePublishedAssets(outputDirectory,{prune=false}={}){
  const root=await realpath(resolve(outputDirectory));
+ if(prune&&(root!==resolve(outputDirectory)||!root.endsWith(sep+'dist')))throw Error('Only prune the physical dist directory.');
  const withinRoot=file=>{
   const absolute=resolve(file),local=relative(root,absolute);
   if(!local||isAbsolute(local)||local==='..'||local.startsWith('..'+sep)||resolve(root,local)!==absolute)throw Error('Asset rewrite must stay in the output directory: '+file);
@@ -28,15 +29,19 @@ export async function deduplicatePublishedAssets(outputDirectory){
    if(duplicateBytes.equals(canonicalBytes))aliases.push({duplicate,canonical,bytes:duplicateBytes.length});
   }catch(error){if(error.code!=='ENOENT')throw error;}
  }
- const textFiles=[];
+ // Index once. Validate the entire output tree before the first write.
+ const textFiles=[],assets=[],assetRoot=join(root,'assets')+sep;
  async function collect(directory){
   for(const entry of await readdir(directory,{withFileTypes:true})){
    const file=withinRoot(join(directory,entry.name));
+   if(entry.isSymbolicLink())throw Error('Unexpected symlink in the build output: '+file);
+   if(prune&&entry.isFile()&&file.startsWith(assetRoot))assets.push(file);
    if(entry.isDirectory())await collect(await actualFile(file));
    else if(/\.(?:html|css|js|json|xml|txt|svg)$/.test(entry.name))textFiles.push(await actualFile(file));
   }
  }
  await collect(root);
+ const references=[];
  let rewrittenFiles=0;
  for(const file of textFiles){
   const source=await readFile(file,'utf8');
@@ -46,6 +51,16 @@ export async function deduplicatePublishedAssets(outputDirectory){
    result=result.replace(pattern,(_,prefix)=>prefix+canonical);
   }
   if(result!==source){await writeFile(file,result);rewrittenFiles++;}
+  if(prune)references.push(result);
  }
- return {aliases:aliases.length,duplicateBytes:aliases.reduce((total,alias)=>total+alias.bytes,0),rewrittenFiles};
+ const stats={aliases:aliases.length,duplicateBytes:aliases.reduce((total,alias)=>total+alias.bytes,0),rewrittenFiles};
+ if(!prune)return stats;
+ if(!references.length)throw Error('Refusing to prune assets without published documents.');
+ const referenceText=references.join('\n').replaceAll('\\','/');
+ let omitted=0;
+ for(const file of assets){
+  const asset=relative(root,file).split(sep).join('/');
+  if(!referenceText.includes(asset)){await rm(file);omitted++;}
+ }
+ return {...stats,omitted};
 }

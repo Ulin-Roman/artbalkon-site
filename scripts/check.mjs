@@ -1,3 +1,4 @@
+import {readBuildTarget} from './build-target.mjs';
 import {serviceGalleries} from '../src/service-galleries.mjs';
 import {checkFaq} from './faq-check.mjs';
 import {checkMarkup} from './markup-check.mjs';
@@ -416,8 +417,7 @@ for(const name of ['cold-balcony','warm-balcony']){
  assert.deepEqual(entry.variants.map(variant=>variant.width),[320,640,1280,1536],'Comparison photo covers mobile and high-density desktop screens');
 }
 const root=resolve('dist');
-const base=process.env.SITE_BASE_PATH||'/';
-const staticOnly=process.env.SITE_STATIC_ONLY==='true';
+const {base,staticOnly,mailForms}=readBuildTarget(company.origin);
 await checkFaq({root,basePath:base,staticOnly});
 const retiredPortfolioSlugs=['nashi-raboty','nashi-raboty/lodzhiya-v-golubom','nashi-raboty/lodzhiya-na-anohina','nashi-raboty/lodzhiya-v-himkah'];
 const retiredPortfolioRoutes=new Set(retiredPortfolioSlugs);
@@ -1124,14 +1124,14 @@ for(const definition of newLandingDefinitions){
  }
 }
 const mailOptionsPath=join(root,'api/lead-options.json');
-if(process.env.SITE_MAIL_FORMS==='true'){
+if(mailForms){
  const options=JSON.parse(await readFile(mailOptionsPath,'utf8'));
  for(const definition of newLandingDefinitions)assert.ok(options.service.includes(definition.title),'PHP must accept '+definition.title);
 }
 console.log('PASS: nine new landings, 54 unique visualized pairs, 108 responsive sources, navigation and form contexts.');
 
 const siteConfig=JSON.parse(await readFile(join(root,'site-config.json'),'utf8'));
-if (process.env.SITE_MAIL_FORMS==='true'){
+if (mailForms){
  assert.equal(siteConfig.basePath,'/');
  assert.equal(siteConfig.metrikaId,113425011);
  assert.equal(siteConfig.webvisor,true);
