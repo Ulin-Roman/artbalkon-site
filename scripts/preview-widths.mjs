@@ -670,9 +670,11 @@ function verify(servicePaths){
           callback.showModal();
           const button=terms.previousElementSibling.getBoundingClientRect();
           const policy=terms.getBoundingClientRect();
-          const fields=Array.from(callback.querySelectorAll('.field input'),field=>field.getBoundingClientRect());
+          // The entrance animation scales client rects. Measure the input's unscaled layout height.
+          const fields=Array.from(callback.querySelectorAll('.field input'));
+          const bounds=fields.map(field=>field.getBoundingClientRect());
           if(!policy.width||button.bottom>policy.top+1||callback.offsetWidth>520||fields.length!==2||
-             fields.some(field=>field.height!==52)||fields[0].bottom>fields[1].top||fields[1].bottom>button.top||
+             fields.some(field=>field.offsetHeight!==52)||bounds[0].bottom>bounds[1].top||bounds[1].bottom>button.top||
              callback.scrollWidth>callback.clientWidth+1||terms.scrollWidth>terms.clientWidth+1)
             throw Error('Callback layout at '+px+'px');
           callback.close();
