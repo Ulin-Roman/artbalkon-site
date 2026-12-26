@@ -5,6 +5,29 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {validateRoutes} from './compiler/routes.mjs';
 import {publishTree} from './compiler/output.mjs';
+import {socialImage} from './compiler/search.mjs';
+import {company} from '../src/content.mjs';
+import {esc} from '../src/components.mjs';
+
+test('share the final photo description with JSON-LD without changing the displayed markup', () => {
+  const image=company.origin+'/assets/sample.webp';
+  const caption='Балкон & лоджия · "деталь" <деталь> &amp; </script>';
+  const page={'@type':'WebPage',url:company.origin+'/',inLanguage:'ru-RU',primaryImageOfPage:{'@type':'ImageObject',url:image}};
+  const publisher={'@id':company.origin+'/#business'};
+  const json=JSON.stringify({'@graph':[page,{'@type':'WebSite',publisher}]});
+  const photo='<img src="/assets/sample.webp" alt="'+esc(caption)+'">';
+  const html='<meta property="og:image" content="'+image+'"><meta property="og:image:alt" content="old">'+
+    '<script type="application/ld+json">'+json+'</script></head><body>'+photo+'</body>';
+  const result=socialImage(html,'/').html;
+  assert.equal(result.split('</script>').length,2);
+  assert.equal(result.split('<body>')[1],photo+'</body>');
+  const next=JSON.parse(result.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'][0];
+  assert.equal(next.primaryImageOfPage.caption,caption);
+  assert.equal(next.primaryImageOfPage.contentUrl,image);
+  assert.deepEqual(next.publisher,publisher);
+  assert.throws(()=>socialImage(html.replace(photo,''),'/'),/Missing matching preview/);
+  assert.throws(()=>socialImage(html.replace(json,json.replace('sample.webp','different.webp')),'/'),/Schema image mismatch/);
+});
 
 const pages = [{path: '/'}, {path: '/service/'}, {path: '/404.html'}];
 test('route ownership, direct local redirects and fragments', () => {

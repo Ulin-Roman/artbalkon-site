@@ -597,10 +597,27 @@ for(const file of pages){
    assert.deepEqual(service.areaServed,business.areaServed);
    assert.equal(service.description,webpage.description);
    assert.equal(service.offers?.availability,undefined);
+   assert.equal(webpage.publisher?.['@id'],business['@id'],file+' missing page publisher');
+   const section=schema['@graph'].find(node=>node['@type']==='FAQPage');
+   assert.ok(section&&section['@id']===webpage.hasPart?.['@id'],file+' FAQ not linked to the page');
+   assert.equal(section.about?.['@id'],service['@id'],file+' FAQ must refer to the current service');
+   assert.equal(section.inLanguage,webpage.inLanguage);
+   const picture=webpage.primaryImageOfPage;
+   assert.equal(picture['@id'],canonical+'#primaryimage');
+   assert.equal(picture.contentUrl,service.image);
+   assert.equal(picture.url,picture.contentUrl);
+   assert.equal(picture.inLanguage,webpage.inLanguage);
+   const previewCSS=html.match(/<link rel="stylesheet" href="([^"]*\/preview-home-[\w-]+\.css)">/)?.[1];
+   if(previewCSS){
+    const hint='<link rel="preload" as="style" href="'+previewCSS+'">';
+    assert.equal(html.split(hint).length,2,file+' expected one hint for the interactive stylesheet');
+    assert.ok(html.indexOf(hint)<html.indexOf('<link rel="stylesheet" href="'+previewCSS+'">'));
+   }
    const photo=new URL(service.image).pathname;
    const img=html.match(/<img\b[^>]+>/g).find(tag=>tag.includes(' src="'+photo+'"'));
    const alt=img?.match(/\salt="([^"]+)"/)?.[1];
    assert.ok(alt,file+' needs a visible source for the service image');
+   assert.equal(esc(picture.caption),alt,file+' image caption must match the served photo');
    assert.ok(html.includes('property="og:image:alt" content="'+alt+'"'));
    assert.ok(html.includes('name="twitter:image:alt" content="'+alt+'"'));
   }

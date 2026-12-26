@@ -12,6 +12,20 @@ export function socialImage(html, path) {
   const photo = html.match(/<img\b[^>]*>/g)?.find(img => img.includes(' src="' + src + '"'));
   const alt = photo?.match(/\salt="([^"]+)"/)?.[1];
   if (!alt) throw Error('Missing matching preview image on ' + path + ': ' + src);
+  // Copy the alt of the final, visible image. Undo exactly one pass of esc().
+  const entities = {'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'"};
+  const caption = alt.replace(/&(?:amp|lt|gt|quot|#39);/g, entity => entities[entity]);
+  html = html.replace(/(<script type="application\/ld\+json">)([^<]*)(<\/script>)/, (tag, start, json, end) => {
+    const data = JSON.parse(json);
+    const page = data['@graph']?.find(node => node['@type'] === 'WebPage');
+    const publisher = data['@graph']?.find(node => node['@type'] === 'WebSite')?.publisher;
+    if (!publisher || page?.primaryImageOfPage?.url !== image) throw Error('Schema image mismatch: ' + path);
+    page.publisher = publisher;
+    Object.assign(page.primaryImageOfPage, {
+      '@id': page.url + '#primaryimage', contentUrl: image, inLanguage: page.inLanguage, caption,
+    });
+    return start + JSON.stringify(data).replace(/</g, '\\u003c') + end;
+  });
   return {
     image,
     html: html.replace(/<meta property="og:image:alt" content="[^"]*">/, () =>

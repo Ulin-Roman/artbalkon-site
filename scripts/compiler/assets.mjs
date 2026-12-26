@@ -74,8 +74,11 @@ export async function styles({write}, base, documents, dynamic) {
   return {
     version: fingerprint(code),
     attach(html, path) {
+      // Discover the interactive stylesheet before deferred sections, without changing cascade order.
+      const sheet = html.match(/<link rel="stylesheet" href="(\/preview-home-[\w-]+\.css)">/)?.[1];
+      const hint = sheet ? '<link rel="preload" as="style" href="' + sheet + '">' : '';
       const result = html.replace(/<link\b[^>]*href="\/styles\.css\?v=[^"]+"[^>]*>/,
-        tag => tag.replace(/\/styles\.css\?v=[^"]+/, critical) + preload);
+        tag => tag.replace(/\/styles\.css\?v=[^"]+/, critical) + hint + preload);
       if (!result.includes(extra)) throw Error('Missing styles for ' + path);
       return result;
     },

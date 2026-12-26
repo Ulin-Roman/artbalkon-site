@@ -586,7 +586,10 @@ const structuredData=({path,title,description,image})=>{
   const seo=serviceSeo[service.slug],price=service.heroPrice?Number(service.heroPrice.replace(/\D/g,'')):prices[service.price];
   const unit=service.heroPrice?(service.heroPriceUnit||''):'/м²';
   graph.push({'@type':'Service','@id':`${canonical}#service`,name:service.h1,serviceType:service.h1.replace(/ в Москве и Московской области$/,''),description,url:canonical,mainEntityOfPage:{'@id':canonical+'#webpage'},image:imageUrl,provider:{'@id':businessId},areaServed:serviceRegion,...(!showHeroPrices||price==null?{}:{offers:{'@type':'Offer',priceCurrency:'RUB',url:canonical,priceSpecification:{'@type':unit?'UnitPriceSpecification':'PriceSpecification',minPrice:price,priceCurrency:'RUB',...(unit?{unitText:unit.replace(/^\//,'')}: {})}}})});
-  if(seo?.faq?.length)graph.push({'@type':'FAQPage','@id':`${canonical}#faq`,isPartOf:{'@id':`${canonical}#webpage`},mainEntity:seo.faq.map(([question,answer])=>({'@type':'Question',name:question,acceptedAnswer:{'@type':'Answer',text:answer}}))});
+  if(seo?.faq?.length){
+   graph.find(node=>node['@type']==='WebPage').hasPart={'@id':canonical+'#faq'};
+   graph.push({'@type':'FAQPage',inLanguage:'ru-RU',about:{'@id':canonical+'#service'},'@id':`${canonical}#faq`,isPartOf:{'@id':`${canonical}#webpage`},mainEntity:seo.faq.map(([question,answer])=>({'@type':'Question',name:question,acceptedAnswer:{'@type':'Answer',text:answer}}))});
+  }
  }
  if(project)graph.push({'@type':'Article','@id':`${canonical}#project`,headline:project.title,description:project.intro,url:canonical,image:imageUrl,author:{'@id':businessId},publisher:{'@id':businessId},about:project.type,inLanguage:'ru-RU'});
  return {'@context':'https://schema.org','@graph':graph};
