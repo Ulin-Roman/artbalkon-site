@@ -665,7 +665,14 @@ for(const file of pages){
   }else assert.ok(links.every(link=>/\/(?:owner-projects\/|service-gallery-v2\/real-after-)/.test(link)),file+' verified photos only');
   if(localPath==='otdelka-balkona-pvh-panelyami/index.html'){
    assert.equal(links.length,18,'Keep all 18 PVC photos');
-   assert.ok(links.every(src=>src.includes('/owner-projects/drive-pvc-')),'Only PVC photos in this gallery');
+   const sharedPvc='assets/owner-projects/drive-cold-stone-2.webp';
+   const sharedAt13=links[12]===base+sharedPvc;
+   if(sharedAt13){
+    // Only the exact bytes of the approved drive-pvc-graphite.webp may use this shared URL.
+    const bytes=await readFile(join(root,sharedPvc));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),'c5dc0318efc5d9ff46c3f47baccf4cf98421dc6a5f57f609e09b1ca7ae2c7481','PVC photo 13 must match the approved original');
+   }
+   assert.ok(links.every((src,i)=>src.includes('/owner-projects/drive-pvc-')||(i===12&&sharedAt13)),'Only PVC photos in this gallery');
   }
  }else if(html.includes('service-page-faq'))assert.ok(comparisonPairs.length>=1,file+' must have relevant before/after examples');
  if(comparisonPairs.length)assert.equal(new Set(comparisonPairs).size,comparisonPairs.length,file+' repeats before/after images');
