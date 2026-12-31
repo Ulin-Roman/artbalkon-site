@@ -198,16 +198,13 @@ function verify(servicePaths){
        measure.scrollWidth<=measure.clientWidth+1&&measure.getBoundingClientRect().bottom<=benefits[0].getBoundingClientRect().top,
        'free measurement badge above the benefits');
      test(benefits.every(item=>!/замер|смету/i.test(item.textContent)&&item.offsetWidth>0&&item.scrollWidth<=item.clientWidth+1),'visible benefits without duplicate measurement or estimate');
-     const firstBenefit=/\/(holodnoe-osteklenie|razdvizhnoe-osteklenie|osteklenie-kottedzhej)\/$/.test(w.location.pathname)
-       ?'Фиксируем стоимость в договоре'
-       :'100% гарантия тёплого балкона';
      test(!/тепловизор/i.test(find('.ab-offer').textContent),'no unconditional thermal inspection in the hero');
      const thermal=find('.thermal-section');
      if(thermal){
        const terms=thermal.querySelector('.thermal-condition')?.textContent||'';
        test(/только зимой/i.test(terms)&&/только при заказе/i.test(terms)&&/остеклению, утеплению и отделке балкона или лоджии/i.test(terms),'thermal inspection requires winter and all three services');
      }
-     test(benefits[0].textContent===firstBenefit&&benefits[1].textContent==='Мастера — РФ и РБ, с опытом от 7 до 25 лет','service benefit followed by team experience');
+     test(benefits[0].textContent==='Работаем с 2017 года!'&&benefits[1].textContent==='Мастера — РФ и РБ, с опытом от 7 до 25 лет','company start year followed by team experience');
      const calcLink=find('.ab-request .ab-detail[href="#finishing-calculator"]');
      test(!calcLink,'no redundant link below quick estimate');
      if(frame.width<768){
