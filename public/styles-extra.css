@@ -2439,7 +2439,6 @@ main .eyebrow{display:none!important}
 
 /* Subtitles wrap when tablet width is insufficient. */
 @media(min-width:641px){
- .reviews-live-section .section-heading .section-description,
  .services-heading .services-subtitle{
   max-width:100%;
   white-space:normal;

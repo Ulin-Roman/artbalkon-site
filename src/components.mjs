@@ -264,7 +264,7 @@ const reviewCard=([name,date,text,key,width,height,captions])=>{
 };
 const reviewsSection=()=>`<section class="soft-section" id="reviews" aria-labelledby="reviews-title">
  <div class="section container reviews-live-section">
-  <div class="section-heading"><div><h2 id="reviews-title">Что говорят наши клиенты</h2></div><p class="section-description">Отзывы с фотографиями заказчиков на Яндекс Картах</p></div>
+  <div class="section-heading"><div><h2 id="reviews-title">Что говорят наши клиенты</h2></div></div>
   <div class="review-grid">${selectedReviews.map(reviewCard).join('')}</div>
   <div class="review-links">${Object.values(reviewSources).map(({url,more})=>`<a class="reviews-white-button" href="${esc(url)}" target="_blank" rel="noopener">${more} ${buttonArrow}</a>`).join('')}</div>
  </div>
