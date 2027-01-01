@@ -654,13 +654,20 @@ for(const file of pages){
   assert.ok(links.length&&new Set(links).size===links.length,file+' distinct gallery photos');
   assert.deepEqual(links,serviceGallery.photos.map(([src])=>base+'assets/'+src),file+' only the selected service images');
   assert.equal((grid.match(/<img\b/g)||[]).length,links.length,file+' no extra photos');
-  assert.equal((grid.match(/<li>/g)||[]).length,3,file+' three service benefits');
+  const benefits=grid.match(/<div class="pvc-intro">\s*<h2 id="pvc-title">.*?<\/h2>\s*<ul>([\s\S]*?)<\/ul>/)?.[1];
+  assert.ok(benefits,file+' service benefits immediately below the heading');
+  const items=Array.from(benefits.matchAll(/<li>(.*?)<\/li>/g),m=>m[1]);
+  assert.equal(items.length,3,file+' three service benefits');
+  assert.deepEqual(items,serviceGallery.benefits.map(text=>esc(text)),file+' service benefit text and order');
+  const heading=grid.match(/<div class="pvc-heading">([\s\S]*?)<\/div>/)?.[1].trim();
+  const headingText=serviceGallery.examples||serviceGallery.heading||'Наши работы';
+  assert.equal(heading,'<h3 id="pvc-examples">'+esc(headingText)+'</h3>',file+' gallery heading without image counts');
   assert.equal(comparisonPairs.length,0,file+' no mixed comparisons');
   assert.doesNotMatch(html,/id="ab-projects"/,file+' no unrelated projects');
   assert.equal(grid.includes('data-service-estimate'),!!serviceGallery.individual,file+' gallery quote mode');
   assert.doesNotMatch(grid,/pvc-actions|pvc-calculate|data-quiz-open/,file+' no duplicate actions below photos');
   if(serviceGallery.examples){
-   assert.ok(grid.includes('иллюстраций')&&!grid.includes('Наши работы'),file+' label design examples');
+   assert.ok(!grid.includes('Наши работы'),file+' label design examples separately from completed projects');
    assert.ok(links.every(link=>link.includes('/landing-gallery-v1/')),file+' service design examples');
   }else assert.ok(links.every(link=>/\/(?:owner-projects\/|service-gallery-v2\/real-after-)/.test(link)),file+' verified photos only');
   if(localPath==='otdelka-balkona-pvh-panelyami/index.html'){

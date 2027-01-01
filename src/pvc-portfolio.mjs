@@ -47,25 +47,22 @@ export function renderServiceGallery(info,{esc}){
       ${zoomIcon}
     </a>`;
  });
- const count=examples?photos.length+' иллюстраций':batch+' из '+photos.length+' фото';
- const title=`<h2 id="pvc-title">${esc(info.title)} <span>${esc(info.accent)}</span></h2>`;
  return `<section class="pvc-works" id="before-after" aria-labelledby="pvc-title"${info.individual?' data-service-estimate':''}>
   <div class="ab-wrap">
-   <div class="pvc-intro${info.intro?' pvc-intro--split':''}">
-    ${info.intro?`<div>${title}<p>${esc(info.intro)}</p></div>`:title}
+   <div class="pvc-intro">
+    <h2 id="pvc-title">${esc(info.title)} <span>${esc(info.accent)}</span></h2>
     <ul>
      ${info.benefits.map(text=>'<li>'+esc(text)+'</li>').join('\n     ')}
     </ul>
    </div>
    <div class="pvc-heading">
     <h3 id="pvc-examples">${esc(examples||info.heading||'Наши работы')}</h3>
-    ${single?'':'<span role="status" aria-atomic="true">'+count+'</span>'}
    </div>
    <div class="pvc-grid${single?' pvc-single':''}" id="pvc-grid" role="group" aria-labelledby="pvc-examples">
     ${tiles.join('\n    ')}
    </div>
    <button class="pvc-more" type="button" aria-controls="pvc-grid" hidden>Показать ещё<svg aria-hidden="true" viewBox="0 0 16 10" width="16" height="10"><path d="m2 2 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-   <noscript><style>.pvc-grid .pvc-photo[hidden]{display:block!important}.pvc-heading span{display:none}</style></noscript>
+   <noscript><style>.pvc-grid .pvc-photo[hidden]{display:block!important}</style></noscript>
   </div>
  </section>`;
 }

@@ -427,7 +427,6 @@
    const tiles=[...root.querySelectorAll('.pvc-photo')];
    const images=tiles.map(tile=>tile.querySelector('img'));
    const more=root.querySelector('.pvc-more');
-   const count=root.querySelector('.pvc-heading [role="status"]');
    const batch=tiles.filter(tile=>!tile.hidden).length;
    let visible=batch;
    more.hidden=visible>=tiles.length;
@@ -436,7 +435,6 @@
      visible=Math.min(visible+batch,tiles.length);
      tiles.slice(0,visible).forEach(tile=>{tile.hidden=false});
      more.hidden=visible===tiles.length;
-     count.textContent=visible+' из '+tiles.length+' фото';
      first.focus({preventScroll:true});
    });
    tiles.forEach((tile,current)=>tile.addEventListener('click',event=>{
