@@ -31,8 +31,6 @@ export const pvcGallery={
  photos:photos.map(([file,...meta])=>['owner-projects/'+file,...meta])
 };
 
-const zoomIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>';
-
 // Reuse the approved PVC layout and its existing selectors on specialist pages.
 export function renderServiceGallery(info,{esc}){
  const {photos,examples}=info;
@@ -44,7 +42,6 @@ export function renderServiceGallery(info,{esc}){
    const label=(examples?'Увеличить иллюстрацию':'Увеличить фото')+(single?'':' '+(i+1)+' из '+photos.length)+'. '+alt;
    return `<a class="pvc-photo" href="${src}" aria-label="${esc(label)}" aria-haspopup="dialog"${i>=batch?' hidden':''}>
       <img src="${src}" data-service-image="${focus||'center'}" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(alt)}" srcset="${src} ${width}w" sizes="${sizes}">
-      ${zoomIcon}
     </a>`;
  });
  return `<section class="pvc-works" id="before-after" aria-labelledby="pvc-title"${info.individual?' data-service-estimate':''}>

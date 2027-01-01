@@ -290,6 +290,7 @@ function verify(servicePaths){
          const more=find('.pvc-more'),viewer=find('.ab-gallery');
          const total=tiles.length;
          test(!projects&&!albums.length&&total>0,'dedicated service gallery');
+         test(tiles.every(t=>!t.querySelector('svg')),'service photos without overlaid zoom icons');
          test(tiles.every(t=>t.querySelector('img')?.srcset.includes(',')&&t.querySelector('img').loading==='lazy'),'responsive service photos');
          if(coldSection)test(tiles.every(t=>t.href.includes('/owner-projects/drive-cold-')),'cold and sliding glazing only');
          if(slug==='otdelka-balkona-vagonkoj')test(total===3&&find('.pvc-photo [data-service-image="ceiling"]'),'lining and ceiling detail');
