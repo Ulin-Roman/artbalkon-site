@@ -27,7 +27,7 @@
      if(Math.abs(dx)>Math.max(40,1.5*Math.abs(dy)))move(dx<0?1:-1);
    },{passive:true});
  }
- function mountAlbum(card,id){
+ function mountAlbum(card){
    const service=card.querySelector('.before-after-compare');
    const pair=card.querySelector('.ab-pair');
    const main=service||pair||card.querySelector('.ab-photo');
@@ -79,7 +79,7 @@
      return thumb;
    });
    if(service){
-     const compare=make('button','ab-project-info ab-compare-link','Сравнить');
+     const compare=make('button','ab-compare-link','Сравнить');
      compare.type='button';
      compare.setAttribute('aria-label',service.getAttribute('aria-label'));
      // The existing comparison handler uses the original button and project deep link.
@@ -137,25 +137,7 @@
      move(e.key==='ArrowLeft'?-1:1);
      if(row.contains(e.target))thumbs[current].focus({preventScroll:true});
    });
-   if(request){
-     const heading=make('div','ab-project-heading');
-     const title=card.querySelector('h3');
-     const more=make('button','ab-project-info','Подробнее');
-     const text=card.querySelector('p');
-     text.id='ab-description-'+id;
-     text.hidden=true;
-     more.type='button';
-     more.setAttribute('aria-controls',text.id);
-     more.setAttribute('aria-expanded','false');
-     more.addEventListener('click',()=>{
-       text.hidden=!text.hidden;
-       more.setAttribute('aria-expanded',String(!text.hidden));
-       more.textContent=text.hidden?'Подробнее':'Свернуть';
-     });
-     title.before(heading);
-     heading.append(title,more);
-     card.querySelector('.ab-photo').addEventListener('click',openGallery);
-   }
+   if(request)card.querySelector('.ab-photo').addEventListener('click',openGallery);
    function openGallery(){
      openViewer({name,images,labels,select,current,request:request||card.querySelector('.before-after-lead')});
    }
@@ -198,7 +180,7 @@
      if(filters)filters.hidden=projectPanel.hidden;
      if(projectPanel.hidden){
        mountVisibleServices();
-       root.querySelectorAll('.ab-work:not(.ab-album)').forEach((card,i)=>mountAlbum(card,'pair-'+i));
+       root.querySelectorAll('.ab-work:not(.ab-album)').forEach(mountAlbum);
      }
      updateActions();
    }
@@ -206,8 +188,8 @@
      const next=matching.slice(visible,visible+batch);
      for(const card of next){
        card.hidden=false;
-       // Reuse the same album, selected photo and unique description ID across filters.
-       if(!card.classList.contains('ab-album'))mountAlbum(card,projects.indexOf(card));
+       // Reuse the album and selected photo across filters.
+       if(!card.classList.contains('ab-album'))mountAlbum(card);
      }
      visible+=next.length;
      if(filters)filters.querySelector('[role="status"]').textContent='Показано '+visible+' из '+matching.length;

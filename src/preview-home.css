@@ -256,8 +256,8 @@ body.turnkey-page .ab-wrap.ab-hero{width:100%;padding-inline:calc((100% - var(--
 .turnkey-page .certificates-heading .certificate-count{align-self:flex-start}
 .turnkey-page .certificate-modal-head{justify-items:start;padding-inline-start:0}
 .turnkey-page .certificate-modal-head h2{text-align:left}
-.turnkey-page .ab-work-links,.turnkey-page .pvc-heading:has(+.pvc-single){justify-content:flex-start}
-.turnkey-page .ab-work-links>span,.turnkey-page .pvc-heading:has(+.pvc-single) h3{text-align:left}
+.turnkey-page .ab-work-links{justify-content:flex-start}
+.turnkey-page .ab-work-links>span{text-align:left}
 .turnkey-page .pvc-grid.pvc-single{margin-inline:0}
 .turnkey-page .landing-trust.company-trust :is(.trust-item,.trust-copy){
  align-items:flex-start;text-align:left

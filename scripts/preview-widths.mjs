@@ -20,7 +20,7 @@ function verify(servicePaths){
      '.section-heading h2','.section-heading .section-description','.finish-calc-intro',
      '.promotion-heading h2','.promotion-heading p','.home-advantages-heading h2',
      '.certificates-heading h2','.service-page-faq h2','.service-page-faq .explanatory-subtitle',
-     '.quiz-mobile-title','.pvc-heading h3','.contact-location-copy h2','.contact-location-intro'
+     '.quiz-mobile-title','.pvc-works h2','.contact-location-copy h2','.contact-location-intro'
    ];
    for(const el of d.querySelectorAll(targets.join(','))){
      if(!el.offsetWidth)continue;
@@ -107,10 +107,11 @@ function verify(servicePaths){
      const phone=find('[data-ab-route="phone"]'),chat=find('[data-ab-route="messenger"]');
      const dialog=find('#ab-contact'),form=find('#ab-contact-form');
      const checkCardHeading=card=>{
-       const title=card.querySelector('h3'),info=card.querySelector('.ab-project-info');
-       test(!card.querySelector('.ab-album-meta,.ab-kind,.ab-scope')&&title.nextElementSibling===info,'details beside title without metadata');
-       const a=title.getBoundingClientRect(),b=info.getBoundingClientRect();
-       test(a.right<b.left&&Math.abs((a.top+a.bottom)-(b.top+b.bottom))<3&&b.right<=card.getBoundingClientRect().right,'title and details fit side by side');
+       const title=card.querySelector('h3'),description=card.querySelector('h3 + p');
+       test(!card.querySelector('.ab-album-meta,.ab-kind,.ab-scope,.ab-project-info,button[aria-expanded]'),'no project metadata or description toggle');
+       test(description?.textContent.trim()&&description.offsetHeight>0,'project description visible without a click');
+       const a=title.getBoundingClientRect(),b=description.getBoundingClientRect();
+       test(a.bottom<=b.top&&description.scrollHeight<=description.clientHeight+1&&description.scrollWidth<=description.clientWidth+1,'full description below title');
      };
      const calc=()=>form.elements.namedItem('calculation').value;
      const submit=form.querySelector('[type="submit"]');
@@ -290,6 +291,7 @@ function verify(servicePaths){
          const more=find('.pvc-more'),viewer=find('.ab-gallery');
          const total=tiles.length;
          test(!projects&&!albums.length&&total>0,'dedicated service gallery');
+         test(find('#pvc-title + #pvc-grid'),'photos immediately follow the service heading');
          test(tiles.every(t=>!t.querySelector('svg')),'service photos without overlaid zoom icons');
          test(tiles.every(t=>t.querySelector('img')?.srcset.includes(',')&&t.querySelector('img').loading==='lazy'),'responsive service photos');
          if(coldSection)test(tiles.every(t=>t.href.includes('/owner-projects/drive-cold-')),'cold and sliding glazing only');
@@ -508,7 +510,7 @@ function verify(servicePaths){
      options[0].click();
      checkFilter(options[0],batch);
      test(cards.every(card=>card.querySelectorAll('.ab-album-stage').length===1),'no duplicate or unclassified project albums');
-     test(new Set(cards.map(card=>card.querySelector('p').id)).size===cards.length,'unique description after filtering');
+     test(cards.every(card=>card.querySelectorAll('h3 + p:not([hidden])').length===1),'one expanded description per project after filtering');
      if(frame===frames[0])log.textContent+=' All work filters and pagination checked.';
      for(let shown=batch;shown<cards.length;shown+=batch){
        checkButton(more,'more projects');
@@ -560,10 +562,7 @@ function verify(servicePaths){
        find('.ab-dismiss').click();
        thumbs[0].click();
        test(album.querySelector('.ab-photo img').src===cover,'return to cover via thumbnail');
-       const info=album.querySelector('.ab-project-info');
-       info.click();
-       test(album.querySelector('p').offsetHeight>0,'show project details');
-       info.click();
+       checkCardHeading(album);
      }
      const direct=cards.find(card=>card!==album&&card.querySelector('[data-ab-object="Балкон"]'))||cards.find(card=>card!==album);
      direct.querySelector('[data-ab-project]').click();

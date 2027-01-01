@@ -654,20 +654,16 @@ for(const file of pages){
   assert.ok(links.length&&new Set(links).size===links.length,file+' distinct gallery photos');
   assert.deepEqual(links,serviceGallery.photos.map(([src])=>base+'assets/'+src),file+' only the selected service images');
   assert.equal((grid.match(/<img\b/g)||[]).length,links.length,file+' no extra photos');
-  const benefits=grid.match(/<div class="pvc-intro">\s*<h2 id="pvc-title">.*?<\/h2>\s*<ul>([\s\S]*?)<\/ul>/)?.[1];
-  assert.ok(benefits,file+' service benefits immediately below the heading');
-  const items=Array.from(benefits.matchAll(/<li>(.*?)<\/li>/g),m=>m[1]);
-  assert.equal(items.length,3,file+' three service benefits');
-  assert.deepEqual(items,serviceGallery.benefits.map(text=>esc(text)),file+' service benefit text and order');
-  const heading=grid.match(/<div class="pvc-heading">([\s\S]*?)<\/div>/)?.[1].trim();
-  const headingText=serviceGallery.examples||serviceGallery.heading||'Наши работы';
-  assert.equal(heading,'<h3 id="pvc-examples">'+esc(headingText)+'</h3>',file+' gallery heading without image counts');
+  const heading=grid.match(/<div class="ab-wrap">([\s\S]*?)<div class="pvc-grid\b/)?.[1].trim();
+  const title=esc(serviceGallery.title)+' <span>'+esc(serviceGallery.accent)+'</span>';
+  assert.equal(heading,'<h2 id="pvc-title">'+title+'</h2>',file+' only the service heading above photos');
+  assert.match(grid,/id="pvc-grid" role="group" aria-labelledby="pvc-title"/,file+' photos labelled by the service heading');
   assert.equal(comparisonPairs.length,0,file+' no mixed comparisons');
   assert.doesNotMatch(html,/id="ab-projects"/,file+' no unrelated projects');
   assert.equal(grid.includes('data-service-estimate'),!!serviceGallery.individual,file+' gallery quote mode');
   assert.doesNotMatch(grid,/pvc-actions|pvc-calculate|data-quiz-open/,file+' no duplicate actions below photos');
   if(serviceGallery.examples){
-   assert.ok(!grid.includes('Наши работы'),file+' label design examples separately from completed projects');
+   assert.equal((grid.match(/aria-label="Увеличить иллюстрацию/g)||[]).length,links.length,file+' distinguish design examples from project photos');
    assert.ok(links.every(link=>link.includes('/landing-gallery-v1/')),file+' service design examples');
   }else assert.ok(links.every(link=>/\/(?:owner-projects\/|service-gallery-v2\/real-after-)/.test(link)),file+' verified photos only');
   if(localPath==='otdelka-balkona-pvh-panelyami/index.html'){
